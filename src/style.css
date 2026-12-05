@@ -809,3 +809,45 @@ body[data-mode='play'][data-steer='tilt'] #btn-rest {
   stroke: currentColor;
   stroke-width: 1.6;
 }
+
+/* The first visit opens on an actual level from the game's press kit. */
+#overlay.welcome {
+  background: #101815;
+  overflow-y: auto;
+  padding: clamp(20px, 5vw, 72px) 20px max(68px, env(safe-area-inset-bottom));
+}
+body:has(.welcome:not([hidden])) #hud { display: none; }
+body:has(.welcome:not([hidden])) #credits { background: #101815; color: #b6c3b9; }
+.welcome .card {
+  width: min(940px, 100%);
+  margin-block: auto;
+  overflow: hidden;
+  padding: 0 0 20px;
+  background: #1a251e;
+  border-color: #425245;
+}
+.welcome .card::before {
+  content: '';
+  display: block;
+  height: clamp(120px, 30vh, 300px);
+  background: url('/presse/murmel-1-klassisch.webp') center 53% / cover;
+  border-bottom: 1px solid #536149;
+}
+.welcome .card h1 {
+  margin: 20px 16px 6px;
+  font-size: clamp(44px, 8vw, 84px);
+  letter-spacing: -.06em;
+  line-height: 1;
+}
+.welcome #ov-text { margin: 12px auto 20px; padding-inline: 16px; max-width: 46ch; color: #edf2e8; }
+.welcome #ov-text small { display: block; margin-top: 9px; color: #bdc9bc; }
+.welcome #ov-buttons { align-items: center; padding-inline: 12px; }
+.welcome #ov-buttons button { min-height: 44px; }
+.welcome #ov-buttons .primary {
+  background: #d3f986;
+  color: #17230e;
+  font-size: 19px;
+  font-weight: 750;
+  padding: 14px 32px;
+}
+.welcome button:focus-visible { outline: 3px solid white; outline-offset: 3px; }

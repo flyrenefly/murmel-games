@@ -247,6 +247,7 @@ function changeMouseSpeed(delta: number): void {
 
 // ---------- overlay ----------
 function showOverlay(title: string, text: string, buttons: [string, () => void][]): void {
+  overlay.classList.remove('welcome');
   ovTitle.textContent = title;
   ovText.innerHTML = text;
   ovButtons.replaceChildren(
@@ -655,6 +656,23 @@ function globus(): SVGSVGElement {
   svg.setAttribute('aria-hidden', 'true');
   svg.innerHTML = '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/>';
   return svg;
+}
+
+function showWelcome(): void {
+  showOverlay('Murmel', t('Rolle die Murmel, berühre die Steine und finde die passenden Paare.'), [
+    [t('Jetzt spielen'), () => {
+      store.set('welcomePlayed', true);
+      if (isTouch) void startTouch();
+      else startPlaying();
+    }],
+    [t('Zu zweit'), zz.menue],
+    [t('Spielmenü'), showStart],
+  ]);
+  overlay.classList.add('welcome');
+  const note = document.createElement('small');
+  note.textContent = t('Kostenlos im Browser · Ohne Anmeldung · Werbefrei');
+  ovText.append(note);
+  ovSprache.hidden = false;
 }
 
 function showStart(): void {
@@ -1592,6 +1610,8 @@ if (mailLinkPruefen(kontoHost) || anbieterRueckkehrPruefen(kontoHost)) {
   // from the forum: "Anmelden" opens the account dialog
   history.replaceState(null, '', location.pathname + location.search);
   openKonto();
+} else if (!location.hash && packId === 'murmel' && levelIndex === 0 && !solved.size && !store.get('welcomePlayed', false)) {
+  showWelcome();
 } else showStart();
 if (linkStart && !linkStart.ok) showToast(linkStart.error, 4000);
 void erinnerungAbgleichen();
