@@ -810,7 +810,7 @@ body[data-mode='play'][data-steer='tilt'] #btn-rest {
   stroke-width: 1.6;
 }
 
-/* The first visit opens on an actual level from the game's press kit. */
+/* The first visit opens on an actual level: the playfield cut from the press kit screenshot. */
 #overlay.welcome {
   background: #101815;
   overflow-y: auto;
@@ -829,8 +829,10 @@ body:has(.welcome:not([hidden])) #credits { background: #101815; color: #b6c3b9;
 .welcome .card::before {
   content: '';
   display: block;
-  height: clamp(120px, 30vh, 300px);
-  background: url('/presse/murmel-1-klassisch.webp') center 53% / cover;
+  aspect-ratio: 640 / 418;
+  max-height: clamp(140px, 34vh, 320px);
+  width: 100%;
+  background: #2f7fc4 url('/bilder/start-spielfeld.webp') center 45% / cover;
   border-bottom: 1px solid #536149;
 }
 .welcome .card h1 {
@@ -843,6 +845,9 @@ body:has(.welcome:not([hidden])) #credits { background: #101815; color: #b6c3b9;
 .welcome #ov-text small { display: block; margin-top: 9px; color: #bdc9bc; }
 .welcome #ov-buttons { align-items: center; padding-inline: 12px; }
 .welcome #ov-buttons button { min-height: 44px; }
+@media (max-width: 480px) {
+  .welcome #ov-buttons { flex-direction: column; align-items: stretch; max-width: 320px; margin-inline: auto; }
+}
 .welcome #ov-buttons .primary {
   background: #d3f986;
   color: #17230e;
