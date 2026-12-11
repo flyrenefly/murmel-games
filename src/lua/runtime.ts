@@ -54,6 +54,8 @@ export interface LuaHost {
    * would have made (LevelLua.initSteps); reaching it ends the init without an error.
    */
   readonly initSteps?: number;
+  /** Start value of the level's math.random (game: levelSeed(level id), fixed per level); default 0. */
+  readonly randomSeed?: number;
   /**
    * Names the world building gave that the init itself overwrote (LevelLua.initNames): during the
    * init no[…] also finds these cells (c:<l>:<x>:<y>), as Enigma's init did before overwriting them.
@@ -118,6 +120,7 @@ export class LuaLevel {
     }
     const level = new LuaLevel(f, L);
     level.bridge(host);
+    level.ownRandom(host.randomSeed ?? 0);
     // The init runs on the finished (exported) world: a level that loops until it finds something
     // its own world building would have changed never ends there. Stop it after INIT_STEPS instructions.
     // host.initSteps: the importer knows the level ends its init that way (its last call); stopping it is fine.
@@ -198,6 +201,52 @@ export class LuaLevel {
   }
 
   /** The table __M with the host functions (strings and numbers only). */
+  /**
+   * math.random/math.randomseed with a generator of this level's own: fengari keeps one state for all
+   * Lua states and uses Math.random until randomseed is called, so a script took another course in
+   * every run, replay and ghost (and two sessions at once – the server's race – shared it). mulberry32
+   * as src/game/rng.ts (kept here: this file runs in Node without Vite). Arguments as Lua 5.1's
+   * math.random (Enigma): no argument → [0, 1), m → [1, m], m, n → [m, n], numbers rounded down.
+   */
+  private ownRandom(seed: number): void {
+    const { lua, lauxlib } = this.f;
+    const L = this.L;
+    const generator = (s: number): (() => number) => {
+      let a = s >>> 0;
+      return () => {
+        a = (a + 0x6d2b79f5) >>> 0;
+        let t = a;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    };
+    let next = generator(seed);
+    const int = (s: object, i: number): number => Math.floor(Number(lua.lua_tonumber(s, i)) || 0);
+    lua.lua_getglobal(L, this.str('math'));
+    lua.lua_pushjsfunction(L, (s: object) => {
+      const n = lua.lua_gettop(s);
+      if (n > 2) return lauxlib.luaL_error(s, this.str('wrong number of arguments'));
+      const r = next();
+      if (n === 0) {
+        lua.lua_pushnumber(s, r);
+        return 1;
+      }
+      const low = n === 2 ? int(s, 1) : 1;
+      const up = int(s, n);
+      if (low > up) return lauxlib.luaL_error(s, this.str(`bad argument #${n} to 'random' (interval is empty)`));
+      lua.lua_pushinteger(s, low + Math.floor(r * (up - low + 1)));
+      return 1;
+    });
+    lua.lua_setfield(L, -2, this.str('random'));
+    lua.lua_pushjsfunction(L, (s: object) => {
+      next = generator(int(s, 1));
+      return 0;
+    });
+    lua.lua_setfield(L, -2, this.str('randomseed'));
+    lua.lua_pop(L, 1);
+  }
+
   private bridge(host: LuaHost): void {
     const { lua } = this.f;
     const L = this.L;

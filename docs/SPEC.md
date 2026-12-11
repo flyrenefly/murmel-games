@@ -895,6 +895,12 @@ mit `(value, sender)`). Nutzerentscheidung 12.11.: Lua-Interpreter statt Nachbau
   CLOSED 0, OPEN_PAIR 1, OPEN_SINGLE 4 nach dem Spielbrett (Nabokos wartet auf den unteren Oxyd).
   Nabokos (ais12_1) ist damit spielbar; `tools/import-enigma.mjs` erlaubt dort zusätzlich `fl_wood_framed`
   als zurückgesetzten Boden (versunkene Kiste).
+- **Lua-Zufall fest je Level** (ab 11.12.2026, Nutzerentscheidung „fest je Level“): `math.random`,
+  `random` und `enigma.random` ziehen aus einem eigenen Generator je Lua-Instanz (mulberry32), Startwert
+  FNV-1a der Level-ID (`levelSeed`). Ein Skript nimmt damit in jedem Lauf, beim Nachspielen auf dem
+  Server und im Geist denselben Verlauf; Bestzeiten bleiben vergleichbar. Vorher nutzte fengari
+  `Math.random` mit einem Zustand für alle Lua-Instanzen. `math.randomseed` setzt nur den eigenen
+  Generator neu; der Import nutzt Startwert 0. 78 Levels nutzen Lua-Zufall, keines hatte Bestzeiten.
 - **Startinventar** (ab 11.12.2026, Nutzerentscheidung „nachrüsten“; `GridObject::setOwner` hält einen
   Gegenstand bei (−1, Spieler)): Was ein Spieler zu Levelbeginn trägt – beim Erzeugen eines Akteurs
   aufgehoben (Everhungry: die Feder unter der Murmel) oder vom Init gegeben (`wo:add(YIN, {"it_spoon"})`) –,
