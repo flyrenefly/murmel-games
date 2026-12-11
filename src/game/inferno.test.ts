@@ -45,7 +45,8 @@ describe('The Inferno: passive marbles and pearls made during play, SwampSinkTim
     expect(s.lua!.lastError).toBe('');
     const added = s.physics.marbles.slice(before);
     expect(added.map((m) => [m.pearl, m.passive, m.ownerless, m.color])).toEqual([[false, true, true, 1], [true, true, true, 1]]);
-    expect(s.luaHost!.world('_p')).toBe('3.5,2.5/5.5');
+    // lua.cc: an actor's x/y is its grid position (GridPos(a->getPos()))
+    expect(s.luaHost!.world('_p')).toBe('3,2/5');
     // the pearl of the level file keeps its index (actor ref a:1)
     expect(s.luaHost!.actorRef!(before - 1)).toBe('a:1');
   });

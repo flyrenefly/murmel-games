@@ -882,6 +882,19 @@ mit `(value, sender)`). Nutzerentscheidung 12.11.: Lua-Interpreter statt Nachbau
 - **Akteur-Attribut `adhesion`** (ab 15.11.2026, `Actor::getAttr/setAttr`, `MouseForce::get_force`):
   Lua liest und setzt es an Murmeln (Standard 1,0) und Killern (2,0); die Mauskraft wird damit
   multipliziert, ein negativer Wert kehrt sie um (Tutoxyd's Pyramid: „verfluchte Beine“).
+- **Reibung und Haftung je Feld** (ab 11.12.2026, Nutzerentscheidung „Variante A“; `Floor::get_friction`,
+  `get_adhesion` lesen das Attribut des Bodens): Der Import übernimmt `friction`/`adhesion`, die ein Level
+  an einzelnen Böden setzt, als `friction`/`adhesion` der Legende (nur wo sie vom Wert der Bodensorte
+  abweichen); Lua setzt und liest sie zur Laufzeit (`fl(p).friction = …`, `wo[p] = {kind, friction = …}`),
+  ein neuer Boden löscht sie. 105 Levels spielen sich dadurch wie im Original (z. B. Forays: Reibung −3
+  beschleunigt); ihre Levelhashes ändern sich, auf dem Server gab es für keines Bestzeiten oder Lösungen.
+  Die Autopilot-Lösung von Forays galt nur mit der alten Reibung und ist entfernt.
+- **Akteurposition in Lua** (ab 11.12.2026, `lua.cc` xyObject, `obj.x`, `po(obj)`): für Akteure die
+  Feldposition `GridPos(a->getPos())`, nicht die genaue Lage (Nabokos' Roboter steuert danach).
+- **Zustand benannter Oxyd-Steine** (ab 11.12.2026, `OxydStone` iState): `no["name"].state` liefert
+  CLOSED 0, OPEN_PAIR 1, OPEN_SINGLE 4 nach dem Spielbrett (Nabokos wartet auf den unteren Oxyd).
+  Nabokos (ais12_1) ist damit spielbar; `tools/import-enigma.mjs` erlaubt dort zusätzlich `fl_wood_framed`
+  als zurückgesetzten Boden (versunkene Kiste).
 - **Laufprobe** (Werkzeug außerhalb des Repos, Runden 3 und 4): Session mit 60 s Zufallssteuerung,
   danach jede Rückruf-Funktion der Levelobjekte einmal mit wahr/falsch. Rückrufe ohne echten
   Sender (`sender._color`, `sender["_marble"]`) ergeben dabei Fehlalarme.

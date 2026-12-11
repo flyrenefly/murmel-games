@@ -469,3 +469,38 @@ describe('horse', () => {
     expect(h.destIdx).toBe(1);
   });
 });
+
+describe('floor friction/adhesion per cell (Floor::get_friction, get_adhesion)', () => {
+  const grip = parseLevel({
+    id: 'gr',
+    title: 'GR',
+    author: 'x',
+    license: 'GPL',
+    map: ['#########', '#@ffffaA#', '#.......#', '#A......#', '#########'],
+    legend: { f: { floor: 'fl_gray', friction: 50 }, a: { floor: 'fl_gray', adhesion: 0 } },
+  });
+
+  it('a cell with its own friction slows the marble faster than the plain floor of its kind', () => {
+    const a = new PhysicsWorld(grip);
+    const b = new PhysicsWorld(grip);
+    a.respawn(3.5, 2.5);
+    b.respawn(3.5, 1.5);
+    for (const w of [a, b]) w.setVelocity(1, 0);
+    run(a, 0.1);
+    run(b, 0.1);
+    expect(b.velocity.x).toBeLessThan(a.velocity.x);
+  });
+
+  it('a cell without adhesion ignores the mouse; the cell keeps its kind values elsewhere', () => {
+    const w = new PhysicsWorld(grip);
+    w.respawn(6.5, 1.5);
+    w.addMouseForce(20, 0);
+    run(w, 0.05);
+    expect(w.velocity.x).toBe(0);
+    w.respawn(6.5, 2.5);
+    w.addMouseForce(20, 0);
+    run(w, 0.05);
+    expect(w.velocity.x).toBeGreaterThan(0);
+    expect(floorProps('fl_gray')).toEqual({ friction: 5, adhesion: 3 });
+  });
+});

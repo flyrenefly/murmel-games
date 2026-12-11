@@ -62,6 +62,28 @@ function floorForce(fl, slopeForce) {
   return [r((SLOPE_X[dir] / n) * s), r((SLOPE_Y[dir] / n) * s)];
 }
 
+/** objects.xml friction/adhesion of the floors (src/game/floors.generated.json, looked up like physics.ts floorProps). */
+const FLOOR_TABLE = JSON.parse(readFileSync(new URL('../src/game/floors.generated.json', import.meta.url), 'utf8'));
+function floorDefaults(kind) {
+  let k = kind;
+  while (!(k in FLOOR_TABLE) && k.lastIndexOf('_') > 2) k = k.slice(0, k.lastIndexOf('_'));
+  const v = FLOOR_TABLE[k] ?? [5, 3];
+  return { friction: v[0], adhesion: v[1] };
+}
+
+/**
+ * Floor attributes friction/adhesion a level sets on single floors (Floor::get_friction/get_adhesion read the
+ * attribute): stored on the cell where the level sets them and they differ from what the game reads for the floor image.
+ */
+function floorGrip(fl, def) {
+  const img = floorDefaults(def.floor);
+  for (const key of ['friction', 'adhesion']) {
+    if (fl[key] === undefined || fl[key] === '') continue;
+    const v = Number(fl[key]);
+    if (Number.isFinite(v) && v !== img[key]) def[key] = v;
+  }
+}
+
 const SPECIAL_FLOORS = /^fl_(ice_heating|swamp_heating)/;
 /** ForwardFloor: base floor per flavor (models-2d.lua backgrounds) – the conveyor is an object fl_forward. */
 const FORWARD_BASE = { darkgray: 'fl_darkgray', platinum: 'fl_platinum', rough: 'fl_rough', bright: 'fl_bright', bridgewood: 'fl_bridge_bw_closed' };
@@ -464,9 +486,6 @@ function runtimeKind(kind) {
  * through with tools; each one names what is missing).
  */
 const KNOWN_BROKEN = new Map([
-  // the robot (white marble) runs on floors Lua sets with force_x/force_y and friction = 250; without the floor's
-  // friction it overshoots and pushes boxes off the solved path (probe: a box stays at (2,7)), and the doors stay shut
-  ['enigma_ix/ais12_1', 'Roboter braucht Bodenreibung je Zelle (friction aus Lua)'],
   // the horse plays Nim: it must press the trigger at home (horsehome) and push boulders; in Murmel
   // only marbles press triggers and scales (Enigma: every actor that does not fly, Trigger::actor_enter)
   ['enigma_ii/ral52_1', 'Pferd muss Auslöser drücken (Akteure auf Auslösern nicht gebaut)'],
@@ -817,6 +836,7 @@ function convertLevel(pack, meta, xml, exp, lua) {
       // a slope with its own strength keeps it when wo["SlopeStrength"] changes during play: not built
       if (/^fl_slope/.test(fl.k) && fl.strength !== undefined && fl.strength !== '' && /\bfunction\b[\s\S]*wo\[\s*"SlopeStrength"\s*\]\s*=/.test(lua?.code ?? '')) reject('Gefälle mit eigener Stärke');
       if (force && (force[0] !== 0 || force[1] !== 0)) def.force = force;
+      floorGrip(fl, def);
       // OBJBIT_MOVABLE (export $movable since enigma-web 420a9755): mirrors, rotators, death stones read
       // `movable`; a plain stone made movable is pushed like its _movable kind
       if (st && st.$movable === 'true') {
@@ -1095,7 +1115,7 @@ function convertLevel(pack, meta, xml, exp, lua) {
     // a floor set back to the kind read there ({fl(p):kind(), force_x = …}, Nabokos' robot): any floor of the
     // level, and the bridges sinking boxes leave (BoxStone: fl_wood_framed_h/v, fl_hay_framed, fl_rock_framed)
     const readBack = /=\s*\{\s*fl\([^)]*\)\s*:\s*kind\(\)/.test(lua.code)
-      ? [...new Set(w.cells.map((c) => c[0]?.k).filter(Boolean)), ...(w.cells.some((c) => /^(st_box|it_seed)/.test(c[1]?.k ?? '') || /^it_seed/.test(c[2]?.k ?? '')) ? ['fl_wood_framed_h', 'fl_wood_framed_v', 'fl_hay_framed', 'fl_rock_framed'] : [])]
+      ? [...new Set(w.cells.map((c) => c[0]?.k).filter(Boolean)), ...(w.cells.some((c) => /^(st_box|it_seed)/.test(c[1]?.k ?? '') || /^it_seed/.test(c[2]?.k ?? '')) ? ['fl_wood_framed', 'fl_wood_framed_h', 'fl_wood_framed_v', 'fl_hay_framed', 'fl_rock_framed'] : [])]
       : [];
     for (const k of [...allTileKinds(lua.code), ...api1Floors, ...readBack, ...(lua.api1 ? api1VariableKinds(lua.code, callbacks) : [])]) {
       const v = kinds[k] === undefined ? runtimeKind(k) : null;
