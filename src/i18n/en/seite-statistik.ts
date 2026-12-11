@@ -42,6 +42,9 @@ export default {
   Herkunft: 'Referrers',
   'Von welchen Seiten Besucher kamen: nur die Domain, einmal je Browser-Tab, ohne Kennung. Domains mit weniger als 3 Besuchern sind unter „andere“ zusammengefasst.':
     'Which sites visitors came from: only the domain, once per browser tab, without any identifier. Domains with fewer than 3 visitors are combined under “others”.',
+  'Browser: grobe Art, vom Server aus der Browserkennung abgeleitet (gespeichert wird nur die Art). „Headless“ und „Bot/Vorschau“ sind automatische Aufrufe; „unbekannt“ wurde vor der Einführung gezählt.':
+    'Browser: the rough kind, derived by the server from the user agent (only the kind is stored). “Headless” and “bot/preview” are automatic calls; “unknown” was counted before this was introduced.',
+  Browser: 'Browser',
   'Im Zeitraum': 'In this period',
   Domain: 'Domain',
   Besucher: 'Visitors',

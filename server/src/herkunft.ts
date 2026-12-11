@@ -1,12 +1,15 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { browserKategorie } from './browser.ts';
 import { RateLimit } from './limit.ts';
 import { berlinDay } from './stats.ts';
 
 /**
  * Herkunft (docs/SPEC-herkunft.md): from which sites visitors came, per day. A page sends only the
  * domain of a foreign referrer and the campaign mark `?von=` of its address, once per browser tab session;
- * the API checks and normalizes both and adds one to the Berlin day's row. No IP address, user agent, path or single visit is stored; the IP address
- * is only held in memory for the request limit (limit.ts) and never logged.
+ * the API checks and normalizes both and adds one to the Berlin day's row, split by a coarse browser category
+ * it derives from the User-Agent header (browser.ts). No IP address, user agent, path or single visit is stored;
+ * the IP address is only held in memory for the request limit (limit.ts) and never logged, the user agent is
+ * only read.
  */
 
 export interface HerkunftRow {
@@ -15,20 +18,23 @@ export interface HerkunftRow {
   domain: string;
   /** Campaign from `?von=`; '' when none. */
   von: string;
+  /** Coarse category (browser.ts BROWSER); 'unbekannt' for rows counted before migration 019. */
+  browser: string;
   anzahl: number;
 }
 
 export interface HerkunftStore {
-  /** Adds one visit from `domain` and campaign `von` (normalized, '' when absent) to `day` (YYYY-MM-DD); at
-   * most MAX_DOMAINS_PER_DAY rows a day. The first entry of a new day deletes rows older than 13 months. */
-  record(day: string, domain: string, von: string): Promise<void>;
-  /** All rows since a day (YYYY-MM-DD), ordered by day, domain and campaign. */
+  /** Adds one visit from `domain` and campaign `von` (normalized, '' when absent) with a browser category to
+   * `day` (YYYY-MM-DD); at most MAX_DOMAINS_PER_DAY rows a day. The first entry of a new day deletes rows
+   * older than 13 months. */
+  record(day: string, domain: string, von: string, browser: string): Promise<void>;
+  /** All rows since a day (YYYY-MM-DD), ordered by day, domain, campaign and browser. */
   rows(since: string): Promise<HerkunftRow[]>;
 }
 
 /** Longest host name (RFC 1035). */
 export const MAX_DOMAIN = 253;
-/** Distinct rows (domain and campaign) a day: referrer spam cannot fill the table; known domains still count. */
+/** Distinct rows (domain, campaign and browser) a day: referrer spam cannot fill the table; known domains still count. */
 export const MAX_DOMAINS_PER_DAY = 500;
 /** Domains seen fewer times are only shown as a sum („andere“). */
 export const MIN_SHOWN = 3;
@@ -81,19 +87,24 @@ export function oldestKept(day: string): string {
   return first.toISOString().slice(0, 10);
 }
 
+/** Visits per browser category, most first. */
+export type BrowserCount = { browser: string; anzahl: number }[];
 export interface DomainCount {
   domain: string;
   anzahl: number;
+  browser: BrowserCount;
 }
 export interface Zusammenfassung {
   besucher: number;
+  /** All visits per browser category. */
+  browser: BrowserCount;
   domains: DomainCount[];
-  /** Domains below MIN_SHOWN: only how many and their sum. */
-  andere: { domains: number; anzahl: number };
+  /** Domains below MIN_SHOWN: only how many and their sum, with the browsers of all of them together. */
+  andere: { domains: number; anzahl: number; browser: BrowserCount };
   /** Visits with a campaign but without a foreign referrer. */
   ohneDomain: number;
   /** Per campaign (allow list and „sonstige“, so never personal), most first. */
-  kampagnen: { von: string; anzahl: number }[];
+  kampagnen: { von: string; anzahl: number; browser: BrowserCount }[];
 }
 export interface Bericht {
   /** Newest day first; only days with visits. */
@@ -105,25 +116,33 @@ export interface Bericht {
 const add = (m: Map<string, number>, k: string, n: number) => m.set(k, (m.get(k) ?? 0) + n);
 const sorted = (m: Map<string, number>) => [...m].sort(([a, x], [b, y]) => y - x || (a < b ? -1 : 1));
 
+const summe = (rows: HerkunftRow[]) => rows.reduce((n, r) => n + r.anzahl, 0);
+
+function browserListe(rows: HerkunftRow[]): BrowserCount {
+  const m = new Map<string, number>();
+  for (const r of rows) add(m, r.browser, r.anzahl);
+  return sorted(m).map(([browser, anzahl]) => ({ browser, anzahl }));
+}
+
+/** Rows grouped by a key ('' is left out), the largest sum first. */
+function gruppen(rows: HerkunftRow[], key: (r: HerkunftRow) => string): { key: string; anzahl: number; rows: HerkunftRow[] }[] {
+  const m = new Map<string, HerkunftRow[]>();
+  for (const r of rows) if (key(r)) m.set(key(r), [...(m.get(key(r)) ?? []), r]);
+  return [...m]
+    .map(([k, rs]) => ({ key: k, anzahl: summe(rs), rows: rs }))
+    .sort((a, b) => b.anzahl - a.anzahl || (a.key < b.key ? -1 : 1));
+}
+
 function zusammenfassen(rows: HerkunftRow[], min: number): Zusammenfassung {
-  const domains = new Map<string, number>();
-  const kampagnen = new Map<string, number>();
-  let besucher = 0;
-  let ohneDomain = 0;
-  for (const r of rows) {
-    besucher += r.anzahl;
-    if (r.domain) add(domains, r.domain, r.anzahl);
-    else ohneDomain += r.anzahl;
-    if (r.von) add(kampagnen, r.von, r.anzahl);
-  }
-  const all = sorted(domains).map(([domain, anzahl]) => ({ domain, anzahl }));
-  const klein = all.filter((c) => c.anzahl < min);
+  const all = gruppen(rows, (r) => r.domain);
+  const klein = all.filter((g) => g.anzahl < min);
   return {
-    besucher,
-    domains: all.filter((c) => c.anzahl >= min),
-    andere: { domains: klein.length, anzahl: klein.reduce((n, c) => n + c.anzahl, 0) },
-    ohneDomain,
-    kampagnen: sorted(kampagnen).map(([von, anzahl]) => ({ von, anzahl })),
+    besucher: summe(rows),
+    browser: browserListe(rows),
+    domains: all.filter((g) => g.anzahl >= min).map((g) => ({ domain: g.key, anzahl: g.anzahl, browser: browserListe(g.rows) })),
+    andere: { domains: klein.length, anzahl: klein.reduce((n, g) => n + g.anzahl, 0), browser: browserListe(klein.flatMap((g) => g.rows)) },
+    ohneDomain: summe(rows.filter((r) => !r.domain)),
+    kampagnen: gruppen(rows, (r) => r.von).map((g) => ({ von: g.key, anzahl: g.anzahl, browser: browserListe(g.rows) })),
   };
 }
 
@@ -165,7 +184,8 @@ export function herkunftRoutes(
       // too many reports from one address: dropped without a log line (the page ignores the answer)
       if (!ipLimit.take(req.ip, now().getTime())) return reply.code(429).send({ error: 'Zu viele Anfragen. Bitte warte ein paar Minuten.' });
       try {
-        await store.record(berlinDay(now()), domain, von);
+        // only the category is passed on; the header itself is neither stored nor logged
+        await store.record(berlinDay(now()), domain, von, browserKategorie(req.headers['user-agent']));
       } catch (err) {
         // The page never waits for the answer; a lost count is no error for the visitor.
         req.log.error({ err }, 'herkunft failed');

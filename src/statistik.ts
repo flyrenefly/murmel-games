@@ -217,15 +217,36 @@ async function loadAuswertung(count: number, headers: Record<string, string>): P
   }
 }
 
+/** Visits per coarse browser category (server/src/browser.ts), most first. */
+type BrowserCount = { browser: string; anzahl: number }[];
 interface Zusammenfassung {
   besucher: number;
-  domains: { domain: string; anzahl: number }[];
-  andere: { domains: number; anzahl: number };
+  browser: BrowserCount;
+  domains: { domain: string; anzahl: number; browser: BrowserCount }[];
+  andere: { domains: number; anzahl: number; browser: BrowserCount };
   /** Visits with a campaign but without a foreign referrer. */
   ohneDomain: number;
   /** Per campaign mark `?von=` (allow list or „sonstige“). */
-  kampagnen: { von: string; anzahl: number }[];
+  kampagnen: { von: string; anzahl: number; browser: BrowserCount }[];
 }
+
+/** Display names of the browser categories; „unbekannt“ = counted before the category existed. */
+const BROWSER_NAME: Record<string, Parameters<typeof t>[0]> = {
+  'chrome-android': 'Chrome Android',
+  'chrome-desktop': 'Chrome Desktop',
+  'chrome-ios': 'Chrome iOS',
+  'safari-ios': 'Safari iOS',
+  'safari-mac': 'Safari Mac',
+  firefox: 'Firefox',
+  edge: 'Edge',
+  samsung: 'Samsung Internet',
+  'youtube-app': 'YouTube-App',
+  'andere-app': 'andere App',
+  headless: 'Headless',
+  bot: 'Bot/Vorschau',
+  sonstige: 'sonstige',
+  unbekannt: 'unbekannt',
+};
 
 /** Section „Herkunft“ (docs/SPEC-herkunft.md): hidden unless the server answers. Rare domains arrive only as a sum. */
 async function loadHerkunft(count: number, headers: Record<string, string>): Promise<void> {
@@ -238,25 +259,28 @@ async function loadHerkunft(count: number, headers: Record<string, string>): Pro
     }
     const { tage, gesamt } = (await res.json()) as { tage: (Zusammenfassung & { day: string })[]; gesamt: Zusammenfassung };
     const leer = t('In diesem Zeitraum kam noch niemand von einer fremden Seite.');
-    const gesamtZeilen = gesamt.domains.map((d) => [d.domain, fmt.format(d.anzahl)]);
-    if (gesamt.andere.anzahl) gesamtZeilen.push([t('andere (Domains: {n})', { n: fmt.format(gesamt.andere.domains) }), fmt.format(gesamt.andere.anzahl)]);
-    if (gesamt.ohneDomain) gesamtZeilen.push([t('ohne fremde Seite (nur Kampagne)'), fmt.format(gesamt.ohneDomain)]);
-    rows($('h-gesamt'), 2, gesamtZeilen, leer);
+    const liste = (xs: { name: string; anzahl: number }[]) => xs.map((x) => `${x.name} ${fmt.format(x.anzahl)}`).join(' · ') || '–';
+    const browser = (xs: BrowserCount) => liste(xs.map((x) => ({ name: BROWSER_NAME[x.browser] ? t(BROWSER_NAME[x.browser]) : x.browser, anzahl: x.anzahl })));
+    const gesamtZeilen = gesamt.domains.map((d) => [d.domain, fmt.format(d.anzahl), browser(d.browser)]);
+    if (gesamt.andere.anzahl) gesamtZeilen.push([t('andere (Domains: {n})', { n: fmt.format(gesamt.andere.domains) }), fmt.format(gesamt.andere.anzahl), browser(gesamt.andere.browser)]);
+    if (gesamt.ohneDomain) gesamtZeilen.push([t('ohne fremde Seite (nur Kampagne)'), fmt.format(gesamt.ohneDomain), '–']);
+    if (gesamtZeilen.length > 1) gesamtZeilen.push([t('alle'), fmt.format(gesamt.besucher), browser(gesamt.browser)]);
+    rows($('h-gesamt'), 3, gesamtZeilen, leer);
     rows(
       $('h-kampagnen'),
-      2,
-      gesamt.kampagnen.map((k) => [k.von, fmt.format(k.anzahl)]),
+      3,
+      gesamt.kampagnen.map((k) => [k.von, fmt.format(k.anzahl), browser(k.browser)]),
       t('In diesem Zeitraum kam niemand über einen Kampagnen-Link (?von=).'),
     );
-    const liste = (xs: { name: string; anzahl: number }[]) => xs.map((x) => `${x.name} ${fmt.format(x.anzahl)}`).join(' · ') || '–';
+    for (const td of document.querySelectorAll('#h-gesamt td:nth-child(3), #h-kampagnen td:nth-child(3)')) td.classList.add('text');
     rows(
       $('h-tage'),
-      4,
+      5,
       tage.map((d) => {
         const teile = d.domains.map((x) => ({ name: x.domain, anzahl: x.anzahl }));
         if (d.andere.anzahl) teile.push({ name: t('andere'), anzahl: d.andere.anzahl });
         if (d.ohneDomain) teile.push({ name: t('ohne'), anzahl: d.ohneDomain });
-        return [dayFmt.format(new Date(`${d.day}T00:00:00Z`)), fmt.format(d.besucher), liste(teile), liste(d.kampagnen.map((k) => ({ name: k.von, anzahl: k.anzahl })))];
+        return [dayFmt.format(new Date(`${d.day}T00:00:00Z`)), fmt.format(d.besucher), liste(teile), liste(d.kampagnen.map((k) => ({ name: k.von, anzahl: k.anzahl }))), browser(d.browser)];
       }),
       leer,
     );
