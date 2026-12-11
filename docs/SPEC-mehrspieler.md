@@ -116,6 +116,10 @@ oder kaputte Nachrichten werden verworfen):
   schneller auf.
 - Levels: alle Levels mit einer steuerbaren weißen Murmel (Enigma-Netzwerk-Levels, z. B. „Bridge
   Builders“, „Teamwork“). Die Liste filtert danach.
+- **Nur zu zweit** (Nutzerentscheidung 11.12.2026): Enigmas reine Netzwerk-Levels
+  (`el:single="false"`: „In the Middle“, „Light Life“) stehen mit `twoPlayersOnly` in ihren Paketen.
+  Die Levelliste zeigt „nur zu zweit“, die Startkarte bietet statt „Spielen“ den Weg zu „Zu zweit“,
+  allein starten lassen sie sich nicht. Wettrennen, Wettkampf und Tageslevel bieten sie nicht an.
 - Gewinnen: Der Gastgeber meldet `ende`; beide sehen „Geschafft!“. Fortschritt und Bestzeiten
   werden im gemeinsamen Spiel nicht gezählt (keine gültige Aufzeichnung).
 

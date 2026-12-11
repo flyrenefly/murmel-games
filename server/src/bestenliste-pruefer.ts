@@ -62,7 +62,8 @@ export function gameChecker(gameDir: string, { timeoutMs = 60_000, nice = 10 }: 
       const catalog = all.flatMap(({ pack, file, ref }) => {
         const index = seen.get(pack) ?? 0;
         seen.set(pack, index + 1);
-        return ref ? [] : [{ id: file.id, pack, index, title: String((file as { title?: unknown }).title ?? file.id) }];
+        // a level only for two (Enigma network level) is no daily level: alone it cannot be played
+        return ref || (file as { twoPlayersOnly?: unknown }).twoPlayersOnly === true ? [] : [{ id: file.id, pack, index, title: String((file as { title?: unknown }).title ?? file.id) }];
       });
       levels = { byId: new Map(all.map((l) => [l.file.id, l.file])), hash: m.levelHash, catalog };
     }

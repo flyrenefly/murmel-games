@@ -634,10 +634,9 @@ function convertLevel(pack, meta, xml, exp, lua) {
   // Hollow stones come as $hollow since the export of 12.11. (enigma-web 0d6063b4). A level that names
   // hollow=true without a hollow stone in its world creates them at runtime (ti entries for callbacks).
   // wo["FallenPuzzle"]: the floor under a sunk puzzle stone (see below, after the Lua init)
-  if (/el:single="false"/.test(xml)) {
-    blockers = null;
-    return reject('nur Netzwerkspiel');
-  }
+  // Network-only levels (el:single="false": In the Middle, Light Life) come in as "two players only":
+  // listed, but played in Murmel's "Zu zweit" (user decision 11.12.2026).
+  const twoPlayersOnly = /el:single="false"/.test(xml);
   const w = exp.world;
   // wo["SlopeStrength"] (WorldProxy → server::SlopeForce, default 25) from the level's init.
   // (API 1 enigma.SlopeForce = … changes nothing in Enigma 1.x: no code reads it back.)
@@ -1232,6 +1231,7 @@ function convertLevel(pack, meta, xml, exp, lua) {
     ...(compat < 1.1 ? { compat } : {}),
     ...(fallenFloor ? { world: { ...world, FallenPuzzle: fallenFloor } } : Object.keys(world).length ? { world } : {}),
     ...(luaPart ? { lua: luaPart } : {}),
+    ...(twoPlayersOnly ? { twoPlayersOnly: true } : {}),
     // (also for documents Lua lays during play: Khun Phan's hints document(x, y, "text1"))
     ...(objs.some((o) => o.k === 'it_document') || luaPart?.kinds?.it_document !== undefined ? docTexts(xml) : {}),
   };
