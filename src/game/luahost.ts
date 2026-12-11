@@ -8,6 +8,7 @@ import { Enemy, enemyKind } from './actors';
 import { oxydSymbol, type Level } from './level';
 import type { GameObject, ObjectWorld } from './objects';
 import { floorProps, SWAMP_SINK_SPEED, type PhysicsWorld } from './physics';
+import { levelSeed } from './rng';
 import type { Rubberband } from './rubber';
 import { OBJECT_LIST } from '../lua/runtime';
 
@@ -235,6 +236,7 @@ export function makeLuaHost(w: LuaWorld, world: Record<string, string>, force: {
 
   const host: LuaHost = {
     initSteps: lua.initSteps,
+    randomSeed: levelSeed(level.id),
     initNames: lua.initNames,
     actorRef(marble) {
       for (let i = 0; i <= level.actors.length; i++) if (marbleIndex(i) === marble) return `a:${i}`;

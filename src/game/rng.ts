@@ -20,3 +20,13 @@ export function randomSeed(): number {
   if (c?.getRandomValues) return c.getRandomValues(new Uint32Array(1))[0];
   return Math.floor(Math.random() * 2 ** 32);
 }
+
+/**
+ * Start value of a level's Lua random numbers (math.random): FNV-1a of the level id, so a level's script
+ * takes the same course in every run, replay and ghost (user decision 11.12.2026, "fest je Level").
+ */
+export function levelSeed(id: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 0x01000193);
+  return h >>> 0;
+}

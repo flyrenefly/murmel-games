@@ -409,3 +409,32 @@ function count() wo["_n"] = #no["spot_left#*"] end`;
     expect(heard).toEqual(['2,0 fl_water spot_left#', '0,1 fl_water spot_left#']);
   });
 });
+
+describe('math.random: own generator per level, fixed start value (host.randomSeed)', () => {
+  const ROLL = 'local t = {}\nfor i = 1, 8 do t[i] = random(1, 1000) end\nwo["_r"] = table.concat(t, ",") .. "/" .. math.random(3) .. "/" .. enigma.random(5, 5)';
+  const roll = async (seed?: number) => {
+    const { host } = fakeHost([]);
+    const lua = await startLua(ROLL, { ...host, randomSeed: seed });
+    expect(lua.lastError).toBe('');
+    return host.world('_r')!;
+  };
+
+  it('the same start value gives the same numbers, even with another Lua state in between', async () => {
+    const a = await roll(42);
+    await roll(7);
+    expect(await roll(42)).toBe(a);
+    expect(await roll(7)).not.toBe(a);
+    expect(await roll()).toBe(await roll(0));
+  });
+
+  it('ranges as Lua 5.1: random(m) in 1..m, random(m, n) in m..n; randomseed restarts it', async () => {
+    const [nums, three, five] = (await roll(3)).split('/');
+    for (const n of nums.split(',').map(Number)) expect(n >= 1 && n <= 1000 && Number.isInteger(n)).toBe(true);
+    expect(['1', '2', '3']).toContain(three);
+    expect(five).toBe('5');
+    const { host } = fakeHost([]);
+    const lua = await startLua('math.randomseed(9)\nlocal a = random(1, 1e6)\nmath.randomseed(9)\nwo["_r"] = tostring(a == random(1, 1e6))', host);
+    expect(lua.lastError).toBe('');
+    expect(host.world('_r')).toBe('true');
+  });
+});
