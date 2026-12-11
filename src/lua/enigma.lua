@@ -1233,6 +1233,13 @@ function __describetile(key)
   for _, d in ipairs(t) do M.add("tile:" .. tostring(d[1]), table.unpack(declargs(d))) end
 end
 
+-- SurpriseItem::on_drop with a selection "=key": enigma.settile(key, pos), api2init.lua: wo[pos] = ti[key]
+-- (Nabokos: the dice become ti["Z"], a blocker that closes into a wall, and st_nil)
+function __settile(key, x, y)
+  local t = rawget(ti, key)
+  if t then settile(po(x, y), t) end
+end
+
 -- Object::performAction → lua::CallFunc(name, value, sender)
 -- lua::CallFunc also resolves dotted names ("pento.next": a function in a table)
 local function lookup(name)

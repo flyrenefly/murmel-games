@@ -301,3 +301,25 @@ test('luaInit: Timer, die das Init anlegt und dann einschaltet, starten eingesch
   assert.equal(r.error, '');
   assert.deepEqual(r.adds.map((a) => [a.attrs.name, a.attrs.state]), [['loadbalancer', '1'], ['other', '0']]);
 });
+
+test('Nabokos: assert_bool und wo["ShowMoves"] (nur Enigmas Zuganzeige) im Rückruf erlaubt', () => {
+  const code = 'function f()\n    assert_bool(true, "x")\n    wo["ShowMoves"] = true\nend';
+  assert.deepEqual(problems(code), []);
+  assert.deepEqual(problems(code.replace('ShowMoves', 'ShowSomething')), ['wo["ShowSomething"]']);
+});
+
+test('luaInit tileKinds: die Arten einer Kachel ti[key] (Überraschung "=Z" in Nabokos)', async () => {
+  const { luaInit } = await import('./lua-check.mjs');
+  const code = 'ti[" "] = {"fl_bright"}\nti["Z"] = {"it_blocker", "walls_#", autoclose = true} .. ti({"st_nil"})';
+  const r = await luaInit(code, world(2, 1));
+  assert.equal(r.error, '');
+  assert.deepEqual(r.tileKinds('Z'), ['it_blocker', 'st_nil']);
+  assert.deepEqual(r.tileKinds('Q'), []);
+});
+
+test('allTileKinds: Kacheln, die eine Schleife nach ihrer Art benennt (Pipes and Plumbing: ti[entry] = {entry})', async () => {
+  const { allTileKinds } = await import('./lua-check.mjs');
+  const code = 'pipes = {"it_pipe_ns", "it_pipe_ne"}\nfor _, entry in pairs(pipes) do\n    ti[entry] = {entry}\nend\nfunction f()\n    wo[{9, 6}] = ti[pipes[random(1, 2)]]\nend';
+  assert.deepEqual(allTileKinds(code).sort(), ['it_pipe_ne', 'it_pipe_ns']);
+  assert.deepEqual(allTileKinds(code.replace('ti[entry] = {entry}', 'x = entry')), []);
+});

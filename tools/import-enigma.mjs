@@ -13,6 +13,7 @@
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { levelTexts } from './lib/enigma-texte.mjs';
+import { restoreInventories } from './lib/inventare.mjs';
 import { allTileKinds, api1Kind, bodies, api1VariableKinds, callbacksBuild, levelLibs, libFunctions, luaCode, luaFunctions, luaInit, luaProblems, pruneCharBranches, RUNTIME_WORLD, runtimeKinds } from './lua-check.mjs';
 
 const [exportDir, enigmaData] = process.argv.slice(2);
@@ -258,11 +259,33 @@ function readPacks() {
   return packs.sort((a, b) => a.location - b.location);
 }
 
+/**
+ * Levels whose start items come back from the export's inventories (restoreInventories). Opt-in: about 120
+ * exports hold items there – picked up at creation (ant32_1: the spring under the marble) or given by the
+ * init (gorg021_4: wo:add(YIN, {"it_spoon"})); Murmel has neither so far, and adding them changes those
+ * levels (a separate decision).
+ */
+const INVENTORY_LEVELS = new Set(['enigma_v/andreas27_2']);
+
+/** "pack/file" of the level with the same id in the pack a missing cross reference names, or null. */
+function sameIdRef(meta) {
+  const m = /^(\w+)\/\w+$/.exec(meta.xpath);
+  const idx = m && join(levelsDir, m[1], 'index.xml');
+  if (!m || !meta.id || !existsSync(idx)) return null;
+  for (const l of readFileSync(idx, 'utf8').matchAll(/<level\s([^>]*)\/>/g)) {
+    if (attr(l[1], /(?:^|\s)id="([^"]*)"/) !== meta.id) continue;
+    const file = attr(l[1], /_xpath="([^"]*)"/).replace(/^\.\//, '');
+    return existsSync(join(levelsDir, m[1], `${file}.xml`)) ? `${m[1]}/${file}` : null;
+  }
+  return null;
+}
+
 const exportIndex = new Map();
 for (const f of readdirSync(exportDir)) {
   if (!f.endsWith('.json')) continue;
   try {
     const e = JSON.parse(readFileSync(join(exportDir, f), 'utf8'));
+    if (INVENTORY_LEVELS.has(e.path)) restoreInventories(e.world);
     exportIndex.set(e.path, e);
   } catch {
     /* broken export: level is skipped */
@@ -441,9 +464,9 @@ function runtimeKind(kind) {
  * through with tools; each one names what is missing).
  */
 const KNOWN_BROKEN = new Map([
-  // the banana "pipe_exit" (under the white marble at the start) is not in the export; the flood
-  // never starts in Murmel (Enigma: it travels through the pipes)
-  ['enigma_v/andreas27_2', 'Rohrpost-Banane fehlt im Export'],
+  // the robot (white marble) runs on floors Lua sets with force_x/force_y and friction = 250; without the floor's
+  // friction it overshoots and pushes boxes off the solved path (probe: a box stays at (2,7)), and the doors stay shut
+  ['enigma_ix/ais12_1', 'Roboter braucht Bodenreibung je Zelle (friction aus Lua)'],
   // the horse plays Nim: it must press the trigger at home (horsehome) and push boulders; in Murmel
   // only marbles press triggers and scales (Enigma: every actor that does not fly, Trigger::actor_enter)
   ['enigma_ii/ral52_1', 'Pferd muss Auslöser drücken (Akteure auf Auslösern nicht gebaut)'],
@@ -693,6 +716,13 @@ function convertLevel(pack, meta, xml, exp, lua) {
             return t;
           });
         for (const t of sel) {
+          // another tile of the level (Nabokos: "=Z", a blocker and st_nil): SurpriseItem::on_drop calls
+          // enigma.settile(key) – during play the Lua host sets ti[key] there; every kind must be one Lua may set
+          const tile = t.startsWith('=') && lua?.tileKinds && !lua.api1 ? lua.tileKinds(t.slice(1)) : [];
+          if (tile.length && tile.every((k) => runtimeKind(k) !== null && runtimeKind(k) !== 'oxyd' && runtimeKind(k) !== 'actor')) {
+            for (const k of tile) if (runtimeKind(k) === 'object') objectImages(k).forEach((i) => imgs.add(i));
+            continue;
+          }
           if (t.startsWith('=') || !objectImages(t)) reject(`Überraschung mit ${t.trim()}`);
           else objectImages(t).forEach((i) => imgs.add(i));
         }
@@ -1062,7 +1092,12 @@ function convertLevel(pack, meta, xml, exp, lua) {
     const api1Floors = lua.api1 ? [...new Set([...lua.code.matchAll(/"(fl-[\w-]+)"/g)].map((m) => api1Kind(m[1]) ?? m[1].replace(/-/g, '_')))] : [];
     // lib/andreas_ghosts: ghosts_gradient(dir) = "fl-gradient"..(dir + 12), the four straight slopes under a ghost
     if (lua.api1 && /function ghosts_gradient\b/.test(lua.code)) for (const g of ['fl-gradient13', 'fl-gradient14', 'fl-gradient15', 'fl-gradient16']) api1Floors.push(api1Kind(g) ?? g);
-    for (const k of [...allTileKinds(lua.code), ...api1Floors, ...(lua.api1 ? api1VariableKinds(lua.code, callbacks) : [])]) {
+    // a floor set back to the kind read there ({fl(p):kind(), force_x = …}, Nabokos' robot): any floor of the
+    // level, and the bridges sinking boxes leave (BoxStone: fl_wood_framed_h/v, fl_hay_framed, fl_rock_framed)
+    const readBack = /=\s*\{\s*fl\([^)]*\)\s*:\s*kind\(\)/.test(lua.code)
+      ? [...new Set(w.cells.map((c) => c[0]?.k).filter(Boolean)), ...(w.cells.some((c) => /^(st_box|it_seed)/.test(c[1]?.k ?? '') || /^it_seed/.test(c[2]?.k ?? '')) ? ['fl_wood_framed_h', 'fl_wood_framed_v', 'fl_hay_framed', 'fl_rock_framed'] : [])]
+      : [];
+    for (const k of [...allTileKinds(lua.code), ...api1Floors, ...readBack, ...(lua.api1 ? api1VariableKinds(lua.code, callbacks) : [])]) {
       const v = kinds[k] === undefined ? runtimeKind(k) : null;
       if (!v || !runtimeOk(v)) continue;
       kinds[k] = v;
@@ -1198,6 +1233,9 @@ for (const pack of readPacks()) {
       // a cross reference to a level of another pack (tutorials, Pentomino, advent): Enigma plays the
       // same level there; Murmel shows the very same file (same id and hash), filled in below
       if (/^\w+\/\w+$/.test(meta.xpath) && existsSync(join(levelsDir, `${meta.xpath}.xml`))) levels.push({ ref: meta.xpath, title: meta.title });
+      // a reference to a file Enigma has since replaced (tutorial_basic → enigma_iii/martin91_1, deleted with the
+      // API 1 files in enigma 3a7c98ad): the level of that pack with the same id (martin91_2, id martin91)
+      else if (sameIdRef(meta)) levels.push({ ref: sameIdRef(meta), title: meta.title });
       else reject('XML fehlt');
       continue;
     }

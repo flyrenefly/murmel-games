@@ -1,16 +1,12 @@
 # Enigma-Import
 
-1263 von 1322 Levels übernommen (19 Pakete), davon 48 Querverweise auf Levels anderer Pakete.
+1266 von 1322 Levels übernommen (19 Pakete), davon 50 Querverweise auf Levels anderer Pakete.
 
 | Fehlt | blockiert Levels | davon nur daran |
 |---|---|---|
 | Lizenz: keine Angabe | 42 | 42 |
 | nicht exportiert | 9 | 9 |
-| XML fehlt | 2 | 2 |
 | nur Netzwerkspiel | 2 | 2 |
 | Pferd muss Auslöser drücken (Akteure auf Auslösern nicht gebaut) | 1 | 1 |
-| Rohrpost-Banane fehlt im Export | 1 | 1 |
 | Lizenz: special | 1 | 1 |
-| Überraschung mit =Z | 1 | 0 |
-| Lua: assert_bool() | 1 | 0 |
-| Lua: wo["ShowMoves"] | 1 | 0 |
+| Roboter braucht Bodenreibung je Zelle (friction aus Lua) | 1 | 1 |

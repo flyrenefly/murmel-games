@@ -202,7 +202,9 @@ const METHODS = new Set(['newMap', 'shuffleOxyd', 'sound', 'open', 'close', 'tog
   // string methods
   'len', 'upper', 'lower', 'find', 'match', 'gsub', 'gmatch', 'rep', 'format', 'byte', 'reverse']);
 const FUNCS = new Set(['po', 'grp', 'st', 'it', 'fl', 'ti', 'cond', 'etype', 'ipairs', 'pairs', 'type', 'tostring', 'tonumber', 'unpack', 'select', 'next',
-  'error', 'assert', 'print', 'rawget', 'rawset', 'setmetatable', 'getmetatable', 'random']);
+  'error', 'assert', 'print', 'rawget', 'rawset', 'setmetatable', 'getmetatable', 'random',
+  // api2init.lua (the shim has them)
+  'assert_bool', 'assert_type']);
 const KEYWORDS = new Set(['if', 'while', 'for', 'function', 'return', 'and', 'or', 'not', 'elseif', 'until', 'local', 'then', 'do', 'end', 'in', 'else', 'repeat']);
 /** World attributes the game applies (also when set during play). */
 /** wo:add(YIN, {obj["_attr"]}): an item kind the level keeps in an own attribute (Puzzle Shift: switches' _type). */
@@ -221,6 +223,8 @@ export const RUNTIME_WORLD = new Set(['GlobalForce', 'FrictionStrength', 'Electr
  * they play): The Inferno sets SwampSinkTime when a room is loaded.
  */
 const PLAY_WORLD = new Set(['SwampSinkTime']);
+/** World attributes that only change Enigma's display (ShowMoves: the move counter in the status bar; Nabokos). */
+const DISPLAY_WORLD = new Set(['ShowMoves']);
 const API1 = /\b(set_stone|set_floor|set_item|set_actor|set_attrib|get_attrib|fill_floor|fill_stones|draw_\w+|create_world|SendMessage|enigma\.\w+)\s*\(/;
 
 /**
@@ -262,7 +266,7 @@ export function luaProblems(code, fns, api1 = false, entries = undefined) {
   // the resolvers the shim builds (res.autotile, res.random, res.pento) work; draw calls are checked above
   for (const m of body.matchAll(/\b(res|lib)\.(\w+)(?:\.(\w+))?/g)) if (!(m[2] === 'math' && m[3] === 'permutation') && !(m[1] === 'lib' && fns.has(`lib.${m[2]}.${m[3]}`)) && !(m[1] === 'res' && RESOLVERS.has(m[2]))) problems.add(`${m[1]}.${m[2]}`);
   // world attributes changed during play: only those the game applies
-  for (const m of reached.matchAll(/wo\[\s*"(\w+)"\s*\]\s*=(?!=)/g)) if (!RUNTIME_WORLD.has(m[1]) && !PLAY_WORLD.has(m[1]) && m[1] !== 'ConserveLevel') problems.add(`wo["${m[1]}"]`);
+  for (const m of reached.matchAll(/wo\[\s*"(\w+)"\s*\]\s*=(?!=)/g)) if (!RUNTIME_WORLD.has(m[1]) && !PLAY_WORLD.has(m[1]) && !DISPLAY_WORLD.has(m[1]) && m[1] !== 'ConserveLevel') problems.add(`wo["${m[1]}"]`);
   return [...problems];
 }
 
@@ -525,6 +529,9 @@ export function allTileKinds(code) {
   if (!/wo\[[^\]]+\]\s*=(?!=)/.test(bodies(code))) return [];
   const kinds = new Set();
   for (const d of code.matchAll(/ti\[\s*"[^"]*"\s*\]\s*=([^\n]*)/g)) for (const k of d[1].matchAll(/"((?:st|fl|it)_\w+)"/g)) kinds.add(k[1]);
+  // tiles named after their kind in a loop (Pipes and Plumbing: for _, entry in pairs(pipes) do ti[entry] = {entry} end):
+  // every kind literal of the code may become a tile
+  if (/ti\[\s*(\w+)\s*\]\s*=\s*\{\s*\1\s*\}/.test(code)) for (const k of code.matchAll(/"((?:st|fl|it)_\w+)"/g)) kinds.add(k[1]);
   return [...kinds];
 }
 
@@ -630,5 +637,11 @@ export async function luaInit(code, w, libs = [], api1 = false, initSteps = unde
   }
   const error = lua.lastError;
   // callback targets that name a Lua function after the init ("pento.next" in a library's table)
-  return { world, adds, fallenTile, trainKinds, error, ...(lost.length ? { initNames: lost } : {}), isFunction: (name) => !error && lua.isFunction(name) };
+  return { world, adds, fallenTile, trainKinds, error, ...(lost.length ? { initNames: lost } : {}), isFunction: (name) => !error && lua.isFunction(name),
+    // the kinds of tile ti[key] (it_surprise selection "=key": enigma.settile during play), [] if unknown
+    tileKinds: (key) => {
+      const before = adds.length;
+      if (!error) lua.describeTile(key);
+      return adds.splice(before).filter((a) => a.kind.startsWith('tile:')).map((a) => a.kind.slice(5));
+    } };
 }
