@@ -1,36 +1,24 @@
-// node --test "tools/**/*.test.mjs": items the actors picked up while Enigma loaded the level.
+// node --test "tools/**/*.test.mjs": the items in the players' inventories at the start of a level.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { restoreInventories } from './inventare.mjs';
+import { startInventory } from './inventare.mjs';
 
-const world = (inventories, actors) => ({
-  w: 3,
-  h: 2,
-  cells: Array.from({ length: 6 }, () => [{ k: 'fl_rock' }, null, null]),
-  actors,
-  inventories,
-});
-const marble = (x, y, owner) => ({ x, y, o: { k: owner ? 'ac_marble_white' : 'ac_marble_black', owner: String(owner) } });
 const banana = { k: 'it_banana', name: 'pipe_exit' };
+const wand = { k: 'it_magicwand' };
+const doc = { k: 'it_document', text: 'text1' };
 const life = { k: 'it_extralife' };
+const yy = { k: 'it_yinyang' };
 
-test('Inventar beim Laden: der Gegenstand kommt unter den einzigen Akteur des Spielers (Pipes and Plumbing)', () => {
-  const w = world([[life, life], [banana, life, life]], [marble(0.5, 0.5, 0), marble(1.5, 1.5, 1)]);
-  restoreInventories(w);
-  assert.deepEqual(w.cells[4][2], banana);
-  // the extra lives of player::NewGame stay out
-  assert.equal(w.cells[0][2], null);
+test('Startinventar: Gegenstände je Spieler in Enigmas Reihenfolge (vorderster zuerst)', () => {
+  const out = startInventory({ inventories: [[wand, doc, life, life], [banana, life, life]] });
+  assert.deepEqual(out, [
+    { owner: 0, o: wand },
+    { owner: 0, o: doc },
+    { owner: 1, o: banana },
+  ]);
 });
 
-test('Inventar beim Laden: mehrdeutig (zwei Akteure, belegtes Feld) oder alter Export bleibt unverändert', () => {
-  const two = world([[banana], []], [marble(0.5, 0.5, 0), marble(1.5, 0.5, 0)]);
-  restoreInventories(two);
-  assert.ok(two.cells.every((c) => c[2] === null));
-  const busy = world([[banana], []], [marble(0.5, 0.5, 0)]);
-  busy.cells[0][2] = { k: 'it_hammer' };
-  restoreInventories(busy);
-  assert.deepEqual(busy.cells[0][2], { k: 'it_hammer' });
-  const old = world(undefined, [marble(0.5, 0.5, 0)]);
-  restoreInventories(old);
-  assert.equal(old.cells[0][2], null);
+test('Startinventar: Extraleben und Yin-Yang verteilt Murmel selbst; alter Export ohne Inventare', () => {
+  assert.deepEqual(startInventory({ inventories: [[yy, life, life], [yy, null]] }), []);
+  assert.deepEqual(startInventory({}), []);
 });

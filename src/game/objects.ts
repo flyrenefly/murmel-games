@@ -22,6 +22,11 @@ export interface ObjectDef {
   a?: Record<string, string>;
 }
 
+/** An item a player holds at the start (x -1, y = the player, as Enigma places held items: GridObject::setOwner). */
+export function isStartItem(d: ObjectDef): boolean {
+  return d.x === -1 && d.y >= 0 && d.k.startsWith('it_');
+}
+
 export type ObjectClass = 'door' | 'switch' | 'trigger' | 'document' | 'grate' | 'box' | 'timer' | 'quake' | 'death' | 'oneway' | 'puzzle' | 'wormhole' | 'impulse' | 'meditation' | 'landmine' | 'seed' | 'boulder' | 'wand' | 'oxydref' | 'spring' | 'chameleon' | 'extralife' | 'passage' | 'yinyang' | 'swap' | 'fourswitch' | 'chess' | 'blur' | 'vortex' | 'tool' | 'actorimpulse' | 'flag' | 'springboard' | 'magnet' | 'sensor' | 'key' | 'keyswitch' | 'laser' | 'mirror' | 'crack' | 'scales' | 'bridge' | 'counter' | 'pull' | 'rotator' | 'blocker' | 'laserswitch' | 'window' | 'breakstone' | 'explosion' | 'debris' | 'dynamite' | 'bomb' | 'coin' | 'coinslot' | 'thief' | 'bag' | 'dispenser' | 'lightpassenger' | 'turnstile' | 'turnstilearm' | 'ice' | 'shogun' | 'shogundot' | 'knight' | 'deathitem' | 'puller' | 'strip' | 'burnable' | 'cross' | 'squashed' | 'polarswitch' | 'barrier' | 'magic' | 'ghost' | 'disco' | 'monoflop' | 'flash' | 'scissors' | 'rubberstone' | 'bottle' | 'portal' | 'pipe' | 'mail' | 'volcano' | 'brake' | 'flthief' | 'charge' | 'surprise' | 'trap' | 'stsurprise' | 'spitter' | 'yystone' | 'jamb' | 'floorref' | 'forward' | 'rps' | 'stoneref';
 
 /** Items (it_*): they lie on the floor, stones can move onto them. */
@@ -714,6 +719,10 @@ export class ObjectWorld {
   ) {
     for (const [i, d] of defs.entries()) {
       const cls = objectClass(d.k);
+      if (isStartItem(d)) {
+        this.giveStartItem(d, cls, i);
+        continue;
+      }
       if (!cls) continue;
       const a = d.a ?? {};
       const o: GameObject = {
@@ -737,6 +746,38 @@ export class ObjectWorld {
       if (o.cls === 'timer' && o.state === 1) this.startTimer(o);
       if (o.cls === 'forward') this.forwardStep(o); // ForwardFloor::on_creation: the alarm starts now
     }
+  }
+
+  /**
+   * A start item (isStartItem): in its player's inventory from the start, behind the ones before it
+   * (Enigma's order, front first). It is held like a picked-up item, so Lua still finds it by name.
+   * DocumentItem: Murmel reads a document when it comes into the inventory (as wo:add during play).
+   */
+  private giveStartItem(d: ObjectDef, cls: ObjectClass | null, i: number): void {
+    const inv = this.inventories[d.y];
+    if (!inv) return;
+    const a = d.a ?? {};
+    const o: GameObject | null = cls
+      ? { id: a.$id ?? `def${i}`, name: a.name ?? '', kind: d.k, cls, col: -1, row: -1, state: initialState(d.k, a), moving: null, attrs: a, gone: true, picked: true, holder: d.y }
+      : null;
+    if (o) this.objects.push(o);
+    if (d.k === 'it_document') {
+      this.showText(a.text ?? '');
+      return;
+    }
+    if (inv.length < MAX_ITEMS) inv.push(o ? this.carryKind(o) : d.k);
+  }
+
+  /** The inventory entry of an item: keys with a code are it_key_<code>; some items carry their attributes. */
+  private carryKind(o: GameObject): string {
+    if (o.cls === 'key' && this.keyCode(o)) return `it_key_${this.keyCode(o)}`;
+    // items whose attributes matter after the drop (it_surprise: target, selection) carry them along
+    if (o.cls === 'surprise' || o.kind === 'it_rubberband') {
+      const kind = `${o.kind}#${++this.carriedId}`;
+      this.carried.set(kind, o.attrs);
+      return kind;
+    }
+    return o.kind;
   }
 
   /** TimerStone::updateAlarm: next alarm after `interval` seconds, first value true. */
@@ -1554,12 +1595,7 @@ export class ObjectWorld {
       o.picked = true;
       o.holder = owner;
       this.unplace(o);
-      let kind = o.cls === "key" && this.keyCode(o) ? `it_key_${this.keyCode(o)}` : o.kind;
-      // items whose attributes matter after the drop (it_surprise: target, selection) carry them along
-      if (o.cls === 'surprise' || o.kind === 'it_rubberband') {
-        kind = `${o.kind}#${++this.carriedId}`;
-        this.carried.set(kind, o.attrs);
-      }
+      const kind = this.carryKind(o);
       // Inventory::add_item: into a bag in front that is not full
       if (intoBag) inv[0] = bagKind([kind, ...bagContents(inv[0])]);
       else inv.unshift(kind);

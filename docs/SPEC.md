@@ -895,6 +895,15 @@ mit `(value, sender)`). Nutzerentscheidung 12.11.: Lua-Interpreter statt Nachbau
   CLOSED 0, OPEN_PAIR 1, OPEN_SINGLE 4 nach dem Spielbrett (Nabokos wartet auf den unteren Oxyd).
   Nabokos (ais12_1) ist damit spielbar; `tools/import-enigma.mjs` erlaubt dort zusätzlich `fl_wood_framed`
   als zurückgesetzten Boden (versunkene Kiste).
+- **Startinventar** (ab 11.12.2026, Nutzerentscheidung „nachrüsten“; `GridObject::setOwner` hält einen
+  Gegenstand bei (−1, Spieler)): Was ein Spieler zu Levelbeginn trägt – beim Erzeugen eines Akteurs
+  aufgehoben (Everhungry: die Feder unter der Murmel) oder vom Init gegeben (`wo:add(YIN, {"it_spoon"})`) –,
+  steht als Objekt mit x −1, y = Spieler am Ende von `objects`. Die Session legt es vor die zwei
+  Extraleben in dieses Inventar (Enigmas Reihenfolge); Lua findet es wie einen aufgehobenen Gegenstand.
+  Dokumente werden zu Beginn gelesen statt getragen. Extraleben und Yin-Yang verteilt die Session selbst,
+  Gegenstände ohne Murmel-Gegenstück (`it_remote` der Opal-Dance-Unknowns) bleiben weg. Das Lua-Init
+  fügt beim Spielstart nichts hinzu (`wo:add` wirkt erst im Spiel), also nichts doppelt. 53 Levels sind
+  betroffen; auf dem Server gab es für keines Bestzeiten oder Lösungen.
 - **Laufprobe** (Werkzeug außerhalb des Repos, Runden 3 und 4): Session mit 60 s Zufallssteuerung,
   danach jede Rückruf-Funktion der Levelobjekte einmal mit wahr/falsch. Rückrufe ohne echten
   Sender (`sender._color`, `sender["_marble"]`) ergeben dabei Fehlalarme.
