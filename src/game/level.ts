@@ -25,6 +25,9 @@ export interface CellDef {
   start?: boolean;
   /** Constant floor force (Floor::add_force: force_x/force_y, or a slope's direction × strength). */
   force?: [number, number];
+  /** Floor attributes friction/adhesion the level sets on this floor (default: those of the floor kind). */
+  friction?: number;
+  adhesion?: number;
   /** Hollow stone (OBJBIT_HOLLOW): drawn like the stone, but actors pass (STONE_PASS). */
   hollow?: boolean;
   /** Fire attributes of the floor (burnable, secure, eternal, noash, fastfire, ignitable). */
@@ -88,6 +91,9 @@ export interface Cell {
   stone: string | null;
   /** Floor force of this cell's floor (cleared when the floor changes). */
   force?: [number, number];
+  /** Friction/adhesion of this cell's floor where they differ from its kind (cleared when the floor changes). */
+  friction?: number;
+  adhesion?: number;
   /** The stone is hollow: actors pass through it. */
   hollow?: boolean;
   /** Fire attributes of the floor (cleared when the floor changes). */
@@ -197,6 +203,8 @@ export function parseLevel(file: LevelFile, random: () => number = Math.random):
       }
       const cell: Cell = { floor, stone };
       if (def.force) cell.force = def.force;
+      if (def.friction !== undefined) cell.friction = def.friction;
+      if (def.adhesion !== undefined) cell.adhesion = def.adhesion;
       if (def.fire) cell.fire = { ...def.fire };
       if (def.hollow && stone) cell.hollow = true;
       cells.push(cell);

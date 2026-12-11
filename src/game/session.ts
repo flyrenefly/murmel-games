@@ -147,6 +147,8 @@ export class GameSession {
         if (cell) {
           cell.floor = kind;
           delete cell.force;
+          delete cell.friction;
+          delete cell.adhesion;
           delete cell.fire;
         }
       },
@@ -269,7 +271,14 @@ export class GameSession {
       this.board.shuffle(this.rng);
       lv.signals.forEach((x) => (x.symbol = this.board.symbolOf(x.index)));
     };
-    const host = makeLuaHost({ level: lv, objects: ow, physics: ph, redraw: () => this.ui.floorChanged(), random: this.rng, addOxyd, removeOxyd, shuffleOxyd, setOxydColor, addMarble, sound: (n, v) => this.ui.enigmaSound(n, v) }, this.world, this.globalForce);
+    // OxydStone iState: CLOSED 0, OPEN_PAIR 1 (solved), OPEN_SINGLE 4 (open, waiting for its partner)
+    const oxydState = (x: number, y: number): number | null => {
+      const sig = lv.signals.find((g) => g.col === x && g.row === y && !this.board.isRemoved(g.index));
+      if (!sig) return null;
+      const st = this.board.states[sig.index];
+      return st === 'closed' ? 0 : st === 'solved' ? 1 : 4;
+    };
+    const host = makeLuaHost({ level: lv, objects: ow, physics: ph, redraw: () => this.ui.floorChanged(), random: this.rng, addOxyd, removeOxyd, shuffleOxyd, setOxydColor, addMarble, sound: (n, v) => this.ui.enigmaSound(n, v), oxydState }, this.world, this.globalForce);
     const l = await startLua(lv.lua.code, host, lv.lua.libs ?? [], lv.compat < 1.1);
     this.lua = l;
     this.luaHost = host;

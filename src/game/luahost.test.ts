@@ -6,7 +6,7 @@ import { cellAt, type LevelFile, parseLevel } from './level';
 import type { ActorDef } from './actors';
 import { makeLuaHost } from './luahost';
 import { ObjectWorld } from './objects';
-import { PhysicsWorld } from './physics';
+import { floorProps, PhysicsWorld } from './physics';
 
 /** A plain imported level with the game's own Lua host and a level script of our own. */
 async function withScript(code: string, kinds: Record<string, string> = {}, extra: Partial<LevelFile> = {}) {
@@ -23,7 +23,7 @@ async function withScript(code: string, kinds: Record<string, string> = {}, extr
   const addOxyd = (x: number, y: number, flavor: string) => void oxyds.push(`${x},${y},${flavor}`);
   const host = makeLuaHost({ level, objects, physics, redraw: () => {}, random: () => 0.5, addOxyd }, { ...level.world }, { x: 0, y: 0 });
   const lua = await LuaLevel.create(code, host, shim, await import('fengari'));
-  return { objects, lua, oxyds, physics, level };
+  return { objects, lua, oxyds, physics, level, host };
 }
 
 describe('wo:add of gadgets during play', () => {
@@ -175,6 +175,26 @@ end`, { fl_slope_ps: 'fl_slope', fl_slope_ine: 'fl_slope', fl_slope_pw: 'fl_slop
     lua.callback('f', true, '');
     expect(lua.lastError).toBe('');
     expect(level.cells[2 * level.width + 2].force).toEqual([40, 0]);
+  });
+});
+
+describe('floor friction/adhesion during play (Nabokos: the robot runs on floors with friction = 250)', () => {
+  it('a floor set with friction/adhesion keeps them; set/get on the floor; a new floor clears them', async () => {
+    const { lua, level, host } = await withScript(`function f()
+  wo[po(2, 2)] = {"fl_gray", friction = 250, adhesion = 0}
+  wo[po(3, 2)] = {"fl_gray"}
+  fl(3, 2).friction = 7.5
+  wo["_r"] = fl(3, 2).friction .. "/" .. fl(4, 2).adhesion
+end
+function g() wo[po(2, 2)] = {"fl_gray"} end`, { fl_gray: 'fl_gray' });
+    lua.callback('f', true, '');
+    expect(lua.lastError).toBe('');
+    const at = (x: number) => level.cells[2 * level.width + x];
+    expect([at(2).friction, at(2).adhesion]).toEqual([250, 0]);
+    expect(at(3).friction).toBe(7.5);
+    expect(host.world('_r')).toBe(`7.5/${floorProps(at(4).floor).adhesion}`); // unset: the kind's value
+    lua.callback('g', true, '');
+    expect([at(2).friction, at(2).adhesion]).toEqual([undefined, undefined]);
   });
 });
 

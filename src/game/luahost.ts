@@ -7,7 +7,7 @@ import type { LuaHost } from '../lua/runtime';
 import { Enemy, enemyKind } from './actors';
 import { oxydSymbol, type Level } from './level';
 import type { GameObject, ObjectWorld } from './objects';
-import { SWAMP_SINK_SPEED, type PhysicsWorld } from './physics';
+import { floorProps, SWAMP_SINK_SPEED, type PhysicsWorld } from './physics';
 import type { Rubberband } from './rubber';
 import { OBJECT_LIST } from '../lua/runtime';
 
@@ -30,6 +30,8 @@ export interface LuaWorld {
   setOxydColor?(x: number, y: number, symbol: string): void;
   /** obj:sound(name, volume) during play. */
   sound?(name: string, volume: number): void;
+  /** OxydStone state of the stone at a cell (CLOSED 0, OPEN_PAIR 1, OPEN_SINGLE 4); null: none there. */
+  oxydState?(x: number, y: number): number | null;
 }
 
 /** The physics body of actor ref a:<n> (n ≥ 1) if it is an enemy, counted like PhysicsWorld (enemy kinds only). */
@@ -273,7 +275,11 @@ export function makeLuaHost(w: LuaWorld, world: Record<string, string>, force: {
         if (o?.picked && o.holder !== undefined) return [-1, o.holder];
         return o ? [o.col, o.row] : [0, 0];
       }
-      if (ref.startsWith('a:')) return actorPos(Number(ref.slice(2)));
+      // lua.cc xyObject / obj.x / po(obj): an actor's grid position, GridPos(a->getPos()) (Nabokos' robot steers by it)
+      if (ref.startsWith('a:')) {
+        const [x, y] = actorPos(Number(ref.slice(2)));
+        return [Math.floor(x), Math.floor(y)];
+      }
       if (ref.startsWith('w:')) {
         const a = wires.get(ref.slice(2))?.[0];
         return a ? [a.col, a.row] : [0, 0];
@@ -291,6 +297,11 @@ export function makeLuaHost(w: LuaWorld, world: Record<string, string>, force: {
         if (!o) return null;
         if (key === 'name') return o.name || null;
         if (key === 'kind') return o.kind;
+        // OxydStone::getState of a named stone (Nabokos waits for no["bottomoxyd"].state ~= CLOSED): the board's state
+        if (key === 'state' && o.cls === 'oxydref') {
+          const s = w.oxydState?.(o.col, o.row);
+          if (s !== undefined && s !== null) return String(s);
+        }
         if (key === 'state') return String(o.state);
         // PuzzleStone: hollow is an object flag; intensity (libpuzzle's shuffle) defaults to 3 (objects.xml)
         if (o.cls === 'puzzle' && key === 'hollow') return o.attrs.$hollow === 'true' ? 'true' : 'false';
@@ -313,6 +324,12 @@ export function makeLuaHost(w: LuaWorld, world: Record<string, string>, force: {
         if (m >= 0) return String(physics.marbles[m].adhesion ?? 1);
         const e = enemyOf(level, physics, n);
         if (e?.kind === 'killer') return String(e.mouseFactor);
+      }
+      // Floor::get_friction / get_adhesion: the floor's own value, else that of its kind (objects.xml)
+      if ((key === 'friction' || key === 'adhesion') && ref.startsWith('c:fl:')) {
+        const { x, y } = parse(ref);
+        const c = cell(x, y);
+        return String(c[key] ?? floorProps(c.floor)[key]);
       }
       return attrs.get(ref)?.[key] ?? null;
     },
@@ -361,6 +378,13 @@ export function makeLuaHost(w: LuaWorld, world: Record<string, string>, force: {
         const f = c.force ?? [0, 0];
         const v = Number(value) || 0;
         c.force = key === 'force_x' ? [v, f[1]] : [f[0], v];
+      }
+      // Floor::get_friction / get_adhesion read the floor's attribute (Nabokos: the robot's floors, friction = 250)
+      if (ref.startsWith('c:fl:') && (key === 'friction' || key === 'adhesion')) {
+        const { x, y } = parse(ref);
+        const v = value === null ? NaN : Number(value);
+        if (Number.isFinite(v)) cell(x, y)[key] = v;
+        else delete cell(x, y)[key];
       }
     },
     send(ref, msg, value) {
@@ -412,6 +436,8 @@ export function makeLuaHost(w: LuaWorld, world: Record<string, string>, force: {
         for (const o of objects.objects) if (!o.gone && o.cls === 'bridge' && o.col === x && o.row === y) objects.remove(o);
         attrs.delete(`c:fl:${x}:${y}`);
         delete cell(x, y).force;
+        delete cell(x, y).friction;
+        delete cell(x, y).adhesion;
         const bridge = /^fl_bridge(?:_(gc|bw|bs|be|bn))?$/.exec(kind);
         if (bridge && look === 'object') {
           // BridgeFloor: floor image fl_bridge_<gc|bw>_<open|closed> plus the object fl_bridge, as the import makes them
@@ -427,6 +453,10 @@ export function makeLuaHost(w: LuaWorld, world: Record<string, string>, force: {
         // slopes and floors with force_x/force_y pull like those of the map
         const f = floorForce(kind, decl, Number(world.SlopeStrength ?? 25));
         if (f) cell(x, y).force = f;
+        for (const k of ['friction', 'adhesion'] as const) {
+          const v = decl[k] === undefined || decl[k] === '' ? NaN : Number(decl[k]);
+          if (Number.isFinite(v)) cell(x, y)[k] = v;
+        }
         attrs.set(`c:fl:${x}:${y}`, decl);
         // BoxStone::on_floor_change: a box on new abyss, water or swamp sinks
         objects.floorChanged(x, y);
