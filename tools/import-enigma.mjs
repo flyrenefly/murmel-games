@@ -13,7 +13,7 @@
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { levelTexts } from './lib/enigma-texte.mjs';
-import { restoreInventories } from './lib/inventare.mjs';
+import { startInventory } from './lib/inventare.mjs';
 import { allTileKinds, api1Kind, bodies, api1VariableKinds, callbacksBuild, levelLibs, libFunctions, luaCode, luaFunctions, luaInit, luaProblems, pruneCharBranches, RUNTIME_WORLD, runtimeKinds } from './lua-check.mjs';
 
 const [exportDir, enigmaData] = process.argv.slice(2);
@@ -281,14 +281,6 @@ function readPacks() {
   return packs.sort((a, b) => a.location - b.location);
 }
 
-/**
- * Levels whose start items come back from the export's inventories (restoreInventories). Opt-in: about 120
- * exports hold items there – picked up at creation (ant32_1: the spring under the marble) or given by the
- * init (gorg021_4: wo:add(YIN, {"it_spoon"})); Murmel has neither so far, and adding them changes those
- * levels (a separate decision).
- */
-const INVENTORY_LEVELS = new Set(['enigma_v/andreas27_2']);
-
 /** "pack/file" of the level with the same id in the pack a missing cross reference names, or null. */
 function sameIdRef(meta) {
   const m = /^(\w+)\/\w+$/.exec(meta.xpath);
@@ -307,7 +299,6 @@ for (const f of readdirSync(exportDir)) {
   if (!f.endsWith('.json')) continue;
   try {
     const e = JSON.parse(readFileSync(join(exportDir, f), 'utf8'));
-    if (INVENTORY_LEVELS.has(e.path)) restoreInventories(e.world);
     exportIndex.set(e.path, e);
   } catch {
     /* broken export: level is skipped */
@@ -1199,6 +1190,16 @@ function convertLevel(pack, meta, xml, exp, lua) {
       if (rb[key] !== '' && Number.isFinite(v)) def[key] = Math.round(v * 10000) / 10000;
     }
     rubbers.push(def);
+  }
+  // Start inventory, last of the objects: Enigma holds an item at (-1, player) (GridObject::setOwner);
+  // here it is an object at x -1, y = its player, and the session puts it into that player's inventory.
+  // An item Murmel does not have stays out and the level stays (the Opal Dance Unknowns share one
+  // export whose remote control it_remote would otherwise drop all twelve).
+  for (const { owner, o } of startInventory(w)) {
+    const im = objectImages(o.k);
+    if (!im) continue;
+    objs.push(objectDef(-1, owner, o));
+    im.forEach((i) => usedImages.add(i));
   }
   if (blockers.size) return null;
   // Lua: names and custom attributes of floors and plain stones (objects carry their own).

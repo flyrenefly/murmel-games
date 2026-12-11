@@ -1,18 +1,15 @@
-// Enigma export: items the actors picked up while the level was loaded.
+// Enigma export: the items in the players' inventories at the start of a level.
 
 /**
- * Items an actor picked up when it was created (Actor::on_creation → move → PickupItem): the export
- * (enigma-web 84cf496e) has them in the players' inventories, no longer on the grid. They go back under
- * the player's only actor, where Murmel's marble picks them up on its first step (Pipes and Plumbing:
- * the banana pipe_exit under the white marble). Extra lives are skipped: player::NewGame gives two.
+ * Start items of each player: picked up when an actor was created (Actor::on_creation → move →
+ * PickupItem: ant32_1, the spring under the marble) or given by the init (gorg021_4:
+ * wo:add(YIN, {"it_spoon"})). Front item first, as Enigma lists them. Left out: the extra lives of
+ * player::NewGame and the yin-yang of player::AddYinYang – Murmel's session hands out both itself.
  */
-export function restoreInventories(w) {
+export function startInventory(w) {
+  const out = [];
   (w.inventories ?? []).forEach((items, owner) => {
-    const own = (items ?? []).filter((o) => o && o.k !== 'it_extralife');
-    if (!own.length) return;
-    const actors = w.actors.filter((a) => String(a.o.owner) === String(owner));
-    if (actors.length !== 1 || own.length !== 1) return;
-    const i = Math.floor(actors[0].y) * w.w + Math.floor(actors[0].x);
-    if (w.cells[i] && !w.cells[i][2]) w.cells[i][2] = own[0];
+    for (const o of items ?? []) if (o && o.k !== 'it_extralife' && o.k !== 'it_yinyang') out.push({ owner, o });
   });
+  return out;
 }

@@ -5,7 +5,7 @@
 
 import type { ActorDef } from './actors';
 import type { RubberDef } from './rubber';
-import type { ObjectDef } from './objects';
+import { isStartItem, type ObjectDef } from './objects';
 import { einsetzen, type Sprache, sprache, type Werte } from '../i18n';
 import EN_WELT from '../i18n/en/spielwelt';
 
@@ -47,7 +47,7 @@ export interface LevelFile {
   source?: { pack: string; file: string };
   /** Player levels: optional Vorlage/Herkunft, shown as „Vorlage: …“ (docs/SPEC-enigma-upload.md). */
   basedOn?: string;
-  /** Interactive objects (doors, switches, triggers, documents, grates). */
+  /** Interactive objects (doors, switches, triggers, documents, grates); x -1, y = player: a start item in that inventory. */
   objects?: ObjectDef[];
   /** Texts of documents by key (imported levels: the German translation where Enigma has one). */
   texts?: Record<string, string>;
@@ -235,8 +235,8 @@ export function parseLevel(file: LevelFile, random: () => number = Math.random):
     if (n % 2 !== 0 && symbol !== FAKE_OXYD && !unpairedOk) throw levelError(file.id, 'Symbol {symbol} kommt {n}× vor, erwartet paarweise', { symbol, n });
   }
 
-  // Other objects (ot_timer) have no cell.
-  const objects = (file.objects ?? []).filter((o) => o.k.startsWith('ot_') || (o.x >= 0 && o.y >= 0 && o.x < width && o.y < height));
+  // Other objects (ot_timer) have no cell; a start item (x -1, y = its player) is in an inventory.
+  const objects = (file.objects ?? []).filter((o) => o.k.startsWith('ot_') || isStartItem(o) || (o.x >= 0 && o.y >= 0 && o.x < width && o.y < height));
   return {
     id: file.id,
     title: levelTitel(file),
