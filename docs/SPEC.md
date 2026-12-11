@@ -895,6 +895,13 @@ mit `(value, sender)`). Nutzerentscheidung 12.11.: Lua-Interpreter statt Nachbau
   CLOSED 0, OPEN_PAIR 1, OPEN_SINGLE 4 nach dem Spielbrett (Nabokos wartet auf den unteren Oxyd).
   Nabokos (ais12_1) ist damit spielbar; `tools/import-enigma.mjs` erlaubt dort zusätzlich `fl_wood_framed`
   als zurückgesetzten Boden (versunkene Kiste).
+- **Sinkzeiten je Level** (ab 11.12.2026, Nutzerentscheidung „wie im Original je Level“; `WorldProxy`
+  SwampSinkTime/WaterSinkTime, `Swamp`/`FloodStream::get_sink_speed`): Der Import übernimmt die Werte,
+  die das Lua-Init setzt, in `world`; Lua setzt sie auch im Spiel und liest sie wie Enigma (ohne eigenen
+  Wert 1,75 und 0; Inkblot 1 rechnet damit). Sumpf: Sinkgeschwindigkeit 7 / t. Wasser ertrinkt ohne
+  eigenen Wert sofort (WaterSinkSpeed 10000); mit WaterSinkTime versinkt die Murmel darin wie im Sumpf
+  (Steiggeschwindigkeit 1000, Gegenstände, die den Boden decken, schützen). 16 Levels betroffen, z. B.
+  Alaska (Sumpf 8 s), Humid Maze (Sumpf 13,5 s, Wasser 46,5 s), Diving (Wasser 40 s); keine Bestzeiten.
 - **Lua-Zufall fest je Level** (ab 11.12.2026, Nutzerentscheidung „fest je Level“): `math.random`,
   `random` und `enigma.random` ziehen aus einem eigenen Generator je Lua-Instanz (mulberry32), Startwert
   FNV-1a der Level-ID (`levelSeed`). Ein Skript nimmt damit in jedem Lauf, beim Nachspielen auf dem

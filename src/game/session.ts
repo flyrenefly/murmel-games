@@ -174,6 +174,7 @@ export class GameSession {
     if (lv.world.FallenPuzzle) objects.fallenPuzzle = lv.world.FallenPuzzle;
     const physics = (this.physics = new PhysicsWorld(lv, objects));
     physics.random = this.rng;
+    physics.floorCovered = (x, y, speed) => objects.coversFloor(x, y, speed);
     // the player of the main ball (a single white marble belongs to player 2)
     objects.player = this.ownerOf(physics.current);
     // wo["GlobalForce"] (server::ConstantForce) acts on every actor, like the item forces.
@@ -362,7 +363,9 @@ export class GameSession {
     if (this.playing && objects.meditationDone(ph.marbles.filter((m) => m.pearl).length)) this.win();
     ph.marbles.forEach((m, i) => {
       const under = cellAt(this.level, Math.floor(m.pos.x), Math.floor(m.pos.y));
-      if (this.falling[i] < 0 && m.jump <= 0 && !this.inVortex[i] && !((this.rotorTime[i] ?? 0) > 0) && under && isDeadly(under.floor) && !objects.coversFloor(m.pos.x, m.pos.y, Math.hypot(m.vel.x, m.vel.y))) this.marbleDies(i, false);
+      // slow water (a level's WaterSinkTime): the marble sinks in it like in a swamp (PhysicsWorld.sinkStep)
+      const slowWater = under?.floor === 'fl_water' && ph.slowWater && !m.glass;
+      if (this.falling[i] < 0 && m.jump <= 0 && !this.inVortex[i] && !((this.rotorTime[i] ?? 0) > 0) && under && isDeadly(under.floor) && !slowWater && !objects.coversFloor(m.pos.x, m.pos.y, Math.hypot(m.vel.x, m.vel.y))) this.marbleDies(i, false);
     });
     this.fallStep(PHYSICS_DT);
   }
