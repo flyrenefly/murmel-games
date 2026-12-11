@@ -484,6 +484,8 @@ export interface GameObject {
   growing?: number;
   /** Picked up into an inventory (Player::pick_up): gone from the field, Lua still finds it by name. */
   picked?: boolean;
+  /** The player whose inventory holds it (GridObject::setOwner: Enigma places it at (-1, player)). */
+  holder?: number;
 }
 
 export type ObjectEvent =
@@ -680,6 +682,8 @@ export class ObjectWorld {
   /** Lua function as action target (Object::performAction → lua::CallFunc). */
   /** actor: the marble index a sensor passes (Sensor::actor_enter → performAction(actor)). */
   onCallback: ((fn: string, value: boolean | number, sender: GameObject, actor?: number) => void) | null = null;
+  /** SurpriseItem::on_drop with a selection "=key": the Lua host sets the tile ti[key] at the cell. */
+  onSetTile: ((key: string, col: number, row: number) => void) | null = null;
   /** wo["FallenPuzzle"]: floor that a sunk puzzle stone leaves, or "it_strip": a strip with its connections. */
   fallenPuzzle = FALLEN_PUZZLE;
   /** Inventory of the player (item kinds, first = used by a click; Inventory::add_item inserts in front). */
@@ -1548,6 +1552,7 @@ export class ObjectWorld {
       }
       o.gone = true;
       o.picked = true;
+      o.holder = owner;
       this.unplace(o);
       let kind = o.cls === "key" && this.keyCode(o) ? `it_key_${this.keyCode(o)}` : o.kind;
       // items whose attributes matter after the drop (it_surprise: target, selection) carry them along
@@ -1733,8 +1738,13 @@ export class ObjectWorld {
       const sel = (o.attrs.selection ?? '').split(/[,;]/).map((t) => t.trim()).filter(Boolean);
       const list = sel.length ? sel : ['it_umbrella', 'it_spring_keep', 'it_dynamite', 'it_coffee', 'it_hammer'];
       const next = list[Math.floor(this.random() * list.length)];
-      const cls = objectClass(next);
       this.remove(o);
+      // "=key": another tile of the level (enigma.settile through Lua: Nabokos' dice become walls)
+      if (next.startsWith('=')) {
+        this.onSetTile?.(next.slice(1), col, row);
+        return;
+      }
+      const cls = objectClass(next);
       const n = cls ? this.add(next, cls, col, row) : null;
       // a surprise in its own selection ("=w" with ti["w"] = this surprise) keeps the selection
       if (n && next === 'it_surprise') n.attrs = { ...n.attrs, selection: o.attrs.selection ?? '' };
@@ -1745,7 +1755,18 @@ export class ObjectWorld {
       bag.loot = bagContents(kind);
       return;
     }
-    const o = this.add(kind, objectClass(kind) ?? 'seed', col, row);
+    // a named item keeps its identity in the inventory (Enigma moves the object itself): Lua's reference
+    // to it finds it where it lands (Pipes and Plumbing: the banana pipe_exit at the end of the pipes)
+    const held = this.objects.find((x) => x.picked && x.gone && x.name && x.kind === kind && x.holder !== undefined);
+    if (held) {
+      held.gone = false;
+      held.picked = false;
+      held.holder = undefined;
+      held.col = col;
+      held.row = row;
+      this.place(held);
+    }
+    const o = held ?? this.add(kind, objectClass(kind) ?? 'seed', col, row);
     if (o.cls === 'seed') this.startGrowing(o);
     if (o.cls === 'flag') this.flagRespawn[flagColor(kind)] = { x: col + 0.5, y: row + 0.5 };
     if (o.cls === 'dynamite' || o.cls === 'puller') this.burn(o); // Dynamite/PullerItem::on_drop
@@ -4189,10 +4210,17 @@ export class ObjectWorld {
             this.unplace(s);
           }
         }
+        // SetStone replaces a stone of the map, too (Nabokos: seeds in hollow glass named grates_#)
+        if (this.env.stoneAt(o.col, o.row)) this.env.setStaticStone?.(o.col, o.row, null);
         // SeedItem::animcb: wood → st_box_wood, hay → st_box_hay, greenbrown → st_greenbrown (fixed)
         const grown = o.kind === 'it_seed_hay' ? 'st_box_hay' : o.kind === 'it_seed_greenbrown' ? 'st_greenbrown' : this.random() < 0.5 ? 'st_box_wood_h' : 'st_box_wood_v';
         const box = this.add(grown, 'box', o.col, o.row);
         box.growing = this.now;
+        // transferIdentity: the box keeps the seed's name (Nabokos counts its boxes by name)
+        if (o.name) {
+          box.name = o.name;
+          box.attrs = { ...box.attrs, name: o.name };
+        }
         this.shatterAt(o.col, o.row);
         this.updateTriggers(o.col, o.row);
       }

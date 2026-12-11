@@ -284,6 +284,7 @@ export class GameSession {
       const actorRef = actor !== undefined && lv.compat >= 1.1 ? host.actorRef?.(actor) ?? undefined : undefined;
       l.callback(fn, value, `o:${sender.id}`, actorRef);
     };
+    ow.onSetTile = (key, col, row) => l.setTile(key, col, row);
   }
 
   /** Enigma's life rule applies to imported Enigma levels; Murmel's own levels stay unlimited. */

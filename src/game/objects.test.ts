@@ -1270,6 +1270,14 @@ describe('ObjectWorld', () => {
       expect(w.events).toEqual([]);
     });
 
+    it("a grown box keeps the seed's name (SeedItem::animcb transferIdentity; Nabokos counts boxes_#*)", () => {
+      const w = world([{ x: 3, y: 0, k: "it_seed_wood", a: { name: "boxes_#7" } }]);
+      w.sendMessage(w.objects[0], "grow", true);
+      w.update(SEED_GROW_MS + 10);
+      const box = w.objects.find((o) => o.cls === "box" && !o.gone)!;
+      expect([box.name, box.attrs.name]).toEqual(["boxes_#7", "boxes_#7"]);
+    });
+
     it("st_box_wood_growing set by Lua grows into a named wood box like one from a seed", () => {
       const w = world([]);
       const box = w.create("st_box_wood_growing", 4, 0, { name: "box1" })!;

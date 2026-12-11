@@ -142,6 +142,11 @@ export class LuaLevel {
     this.callGlobal('__callback', valueRef ? [name, value, senderRef, valueRef] : [name, value, senderRef]);
   }
 
+  /** SurpriseItem::on_drop with a selection "=key": enigma.settile(key, pos) – the tile ti[key] at (x, y). */
+  setTile(key: string, x: number, y: number): void {
+    this.callGlobal('__settile', [key, x, y]);
+  }
+
   /** Importer: whether a callback target names a Lua function ("check", "pento.next"). */
   isFunction(name: string): boolean {
     const { lua } = this.f;

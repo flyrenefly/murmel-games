@@ -269,6 +269,8 @@ export function makeLuaHost(w: LuaWorld, world: Record<string, string>, force: {
     pos(ref) {
       if (ref.startsWith('o:')) {
         const o = byId(ref);
+        // an item in a player's inventory (GridObject::getOwnerPos): (-1, player), outside the level
+        if (o?.picked && o.holder !== undefined) return [-1, o.holder];
         return o ? [o.col, o.row] : [0, 0];
       }
       if (ref.startsWith('a:')) return actorPos(Number(ref.slice(2)));
