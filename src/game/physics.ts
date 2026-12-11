@@ -133,6 +133,13 @@ export const JUMP_SECONDS = 8 * 0.07;
 /** Swamp (Swamp::get_sink_speed, server::SwampSinkSpeed): sinks at 4, rises above speed 6. */
 export const SWAMP_SINK_SPEED = 4;
 const SWAMP_RAISE_SPEED = 6;
+/**
+ * Water (FloodStream::get_sink_speed, server::WaterSinkSpeed): 10000 by default – the marble drowns at
+ * once (Murmel: a deadly floor); a level's wo["WaterSinkTime"] t makes it sink in 7 / t like a swamp,
+ * at raise speed 1000 ("always sink in water").
+ */
+export const WATER_SINK_SPEED = 10000;
+const WATER_RAISE_SPEED = 1000;
 export const SINK_DEPTH = 7; // BasicBall::maxSinkDepth
 
 function makeMarble(color: number, x: number, y: number, pearl = false, vel = { x: 0, y: 0 }): Marble {
@@ -194,6 +201,14 @@ export class PhysicsWorld {
   readonly rubbers: Rubberband[] = [];
   /** server::SwampSinkSpeed (wo["SwampSinkTime"] t: 7 / t; 0 → 10000 = at once). */
   swampSinkSpeed = SWAMP_SINK_SPEED;
+  /** server::WaterSinkSpeed (wo["WaterSinkTime"] t: 7 / t); WATER_SINK_SPEED = drowns at once. */
+  waterSinkSpeed = WATER_SINK_SPEED;
+  /** Whether an item covers the floor at x/y for an actor of that speed (Item::covers_floor; the session sets it). */
+  floorCovered: (x: number, y: number, speed: number) => boolean = () => false;
+  /** Water the marbles sink into slowly (a level's WaterSinkTime) instead of drowning at once. */
+  get slowWater(): boolean {
+    return this.waterSinkSpeed < WATER_SINK_SPEED;
+  }
   /** Number of bands per body (damping of multiple connections). */
   private readonly bandCount = new Map<Body, number>();
   /** Rotors, tops and killers. */
@@ -531,17 +546,19 @@ export class PhysicsWorld {
     b.pos.y = Math.min(Math.max(b.pos.y, 0), this.height - 1e-12);
   }
 
-  /** BasicBall::sink: sinking into the swamp, rising again when fast enough. */
+  /** BasicBall::sink: sinking into the swamp (or slow water), rising again when fast enough. */
   private sinkStep(m: Marble, i: number, onContact: (c: Contact) => void): void {
     const c = Math.floor(m.pos.x);
     const r = Math.floor(m.pos.y);
     const floor = c >= 0 && r >= 0 && c < this.width && r < this.height ? this.cells[r * this.width + c].floor : '';
-    if (floor !== 'fl_swamp' || m.glass) {
+    const v = Math.hypot(m.vel.x, m.vel.y);
+    const water = floor === 'fl_water' && this.slowWater && !this.floorCovered(m.pos.x, m.pos.y, v);
+    if ((floor !== 'fl_swamp' && !water) || m.glass) {
       m.sink = 0;
       return;
     }
-    const v = Math.hypot(m.vel.x, m.vel.y);
-    m.sink = Math.max(0, m.sink + this.swampSinkSpeed * (1 - v / SWAMP_RAISE_SPEED) * PHYSICS_DT);
+    const [speed, raise] = water ? [this.waterSinkSpeed, WATER_RAISE_SPEED] : [this.swampSinkSpeed, SWAMP_RAISE_SPEED];
+    m.sink = Math.max(0, m.sink + speed * (1 - v / raise) * PHYSICS_DT);
     if (m.sink >= SINK_DEPTH) {
       m.vel.x = m.vel.y = 0; // stop!
       m.active = false; // BUBBLING until the respawn

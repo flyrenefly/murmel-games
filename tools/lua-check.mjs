@@ -218,11 +218,12 @@ function dynamicItems(code, attr) {
 
 export const RUNTIME_WORLD = new Set(['GlobalForce', 'FrictionStrength', 'ElectricStrength', 'SlopeStrength']);
 /**
- * World attributes the game applies only when a callback sets them during play. Values the init sets are
- * not imported (seven levels set SwampSinkTime/WaterSinkTime there – a separate decision, it changes how
- * they play): The Inferno sets SwampSinkTime when a room is loaded.
+ * Sink times (WorldProxy SwampSinkTime/WaterSinkTime): values the init sets go into the level's world
+ * (user decision 11.12.2026: as in the original, per level); callbacks may also set them during play
+ * (The Inferno sets SwampSinkTime when a room is loaded).
  */
-const PLAY_WORLD = new Set(['SwampSinkTime']);
+export const SINK_WORLD = new Set(['SwampSinkTime', 'WaterSinkTime']);
+const PLAY_WORLD = SINK_WORLD;
 /** World attributes that only change Enigma's display (ShowMoves: the move counter in the status bar; Nabokos). */
 const DISPLAY_WORLD = new Set(['ShowMoves']);
 const API1 = /\b(set_stone|set_floor|set_item|set_actor|set_attrib|get_attrib|fill_floor|fill_stones|draw_\w+|create_world|SendMessage|enigma\.\w+)\s*\(/;
@@ -608,7 +609,8 @@ export async function luaInit(code, w, libs = [], api1 = false, initSteps = unde
     },
     kill() {},
     setTile() {},
-    world: (k) => world[k] ?? null,
+    // sink times unset: Enigma's defaults (SwampSinkSpeed 4 → 7/4 s, WaterSinkSpeed 10000 → 0; Inkblot 1)
+    world: (k) => world[k] ?? (k === 'SwampSinkTime' ? '1.75' : k === 'WaterSinkTime' ? '0' : null),
     setWorld: (k, v) => {
       if (v === null) delete world[k];
       else world[k] = v;

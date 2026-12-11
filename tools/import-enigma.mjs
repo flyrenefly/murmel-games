@@ -14,7 +14,7 @@ import { appendFileSync, copyFileSync, existsSync, mkdirSync, readdirSync, readF
 import { join } from 'node:path';
 import { levelTexts } from './lib/enigma-texte.mjs';
 import { startInventory } from './lib/inventare.mjs';
-import { allTileKinds, api1Kind, bodies, api1VariableKinds, callbacksBuild, levelLibs, libFunctions, luaCode, luaFunctions, luaInit, luaProblems, pruneCharBranches, RUNTIME_WORLD, runtimeKinds } from './lua-check.mjs';
+import { allTileKinds, api1Kind, bodies, api1VariableKinds, callbacksBuild, levelLibs, libFunctions, luaCode, luaFunctions, luaInit, luaProblems, pruneCharBranches, RUNTIME_WORLD, runtimeKinds, SINK_WORLD } from './lua-check.mjs';
 
 const [exportDir, enigmaData] = process.argv.slice(2);
 if (!exportDir || !enigmaData) {
@@ -1055,7 +1055,7 @@ function convertLevel(pack, meta, xml, exp, lua) {
   // World attributes set by the level script (wo["GlobalForce"] …), also without callbacks.
   const world = {};
   if (lua) {
-    for (const k of [...RUNTIME_WORLD, ...LIFE_WORLD, '_PeepAll']) if (lua.world[k] !== undefined) world[k] = lua.world[k];
+    for (const k of [...RUNTIME_WORLD, ...LIFE_WORLD, ...SINK_WORLD, '_PeepAll']) if (lua.world[k] !== undefined) world[k] = lua.world[k];
     if (lua.error && [...RUNTIME_WORLD].some((k) => lua.code.includes(k) && (k !== 'SlopeStrength' || lua.world[k] === undefined))) reject('Lua-Init (Weltwert)');
     // Life rules of levels whose init the shim cannot run (API 1: enigma.ConserveLevel = FALSE)
     if (lua.error) {

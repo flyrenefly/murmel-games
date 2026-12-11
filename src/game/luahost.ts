@@ -7,7 +7,7 @@ import type { LuaHost } from '../lua/runtime';
 import { Enemy, enemyKind } from './actors';
 import { oxydSymbol, type Level } from './level';
 import type { GameObject, ObjectWorld } from './objects';
-import { floorProps, SWAMP_SINK_SPEED, type PhysicsWorld } from './physics';
+import { floorProps, SWAMP_SINK_SPEED, WATER_SINK_SPEED, type PhysicsWorld } from './physics';
 import { levelSeed } from './rng';
 import type { Rubberband } from './rubber';
 import { OBJECT_LIST } from '../lua/runtime';
@@ -78,9 +78,14 @@ export function applyWorld(physics: PhysicsWorld, world: Record<string, string>,
   physics.frictionFactor = world.FrictionStrength !== undefined && Number.isFinite(f) ? f : 1;
   const e = Number(world.ElectricStrength);
   physics.electricForce = world.ElectricStrength !== undefined && Number.isFinite(e) ? e : 15;
-  // WorldProxy "SwampSinkTime" (only set during play: The Inferno)
-  const t = Number(world.SwampSinkTime);
-  physics.swampSinkSpeed = world.SwampSinkTime === undefined || !Number.isFinite(t) || t < 0 ? SWAMP_SINK_SPEED : t === 0 ? 10000 : 7 / t;
+  // WorldProxy "SwampSinkTime"/"WaterSinkTime" t: sink speed 7 / t, 0 → 10000 (at once); set by the
+  // level's init (imported into the level's world) or during play (The Inferno)
+  const sink = (v: string | undefined, def: number): number => {
+    const t = Number(v);
+    return v === undefined || !Number.isFinite(t) || t < 0 ? def : t === 0 ? 10000 : 7 / t;
+  };
+  physics.swampSinkSpeed = sink(world.SwampSinkTime, SWAMP_SINK_SPEED);
+  physics.waterSinkSpeed = sink(world.WaterSinkTime, WATER_SINK_SPEED);
 }
 
 export function makeLuaHost(w: LuaWorld, world: Record<string, string>, force: { x: number; y: number }): LuaHost {
@@ -510,6 +515,11 @@ export function makeLuaHost(w: LuaWorld, world: Record<string, string>, force: {
     world(key) {
       if (key === 'GlobalForce') return `${force.x},${force.y}`;
       if (key === 'FrictionStrength') return String(physics.frictionFactor);
+      // WorldProxy::getAttr: the sink time of the current speed (Inkblot 1: 1/2*wo["SwampSinkTime"])
+      if (key === 'SwampSinkTime' || key === 'WaterSinkTime') {
+        const v = key === 'SwampSinkTime' ? physics.swampSinkSpeed : physics.waterSinkSpeed;
+        return v <= 0 ? null : v >= 10000 ? '0' : String(7 / v);
+      }
       return world[key] ?? null;
     },
     setWorld(key, value) {
@@ -517,7 +527,7 @@ export function makeLuaHost(w: LuaWorld, world: Record<string, string>, force: {
       if (key === 'SlopeStrength') scaleSlopes(Number(world.SlopeStrength ?? 25), Number(value ?? 25));
       if (value === null) delete world[key];
       else world[key] = value;
-      if (key === 'GlobalForce' || key === 'FrictionStrength' || key === 'ElectricStrength' || key === 'SwampSinkTime') applyWorld(physics, world, force);
+      if (key === 'GlobalForce' || key === 'FrictionStrength' || key === 'ElectricStrength' || key === 'SwampSinkTime' || key === 'WaterSinkTime') applyWorld(physics, world, force);
     },
     size: () => [level.width, level.height],
     /** PuzzleStone "get_cluster" / "get_adjacents": the stones of the fragment / of the huddle (none for other objects). */
