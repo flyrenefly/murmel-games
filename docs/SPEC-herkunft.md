@@ -10,7 +10,8 @@ Auswertung (`docs/SPEC-auswertung.md`). Stand 16.11.2026.
   Kampagnen-Zusatz der eigenen Adresse. Der Server prüft und normalisiert beides und speichert nur Tag,
   Domain, Kampagne und Anzahl.
 - **Keine Kennung, keine IP-Adresse, kein User-Agent, keine Rohzeilen.** Die IP-Adresse liegt nur für die
-  Ratenbegrenzung im Arbeitsspeicher (`limit.ts`) und wird nicht protokolliert.
+  Ratenbegrenzung im Arbeitsspeicher (`limit.ts`) und wird nicht protokolliert. Den User-Agent liest der
+  Server nur, um eine grobe Browser-Kategorie zu bilden (siehe unten); gespeichert wird nur die Kategorie.
 - **Einmal je Browser-Tab-Sitzung:** Ein Merker in `sessionStorage` (`murmel.herkunft`, Wert `1`,
   verschwindet mit dem Tab) verhindert, dass weitere Seiten oder ein Neuladen erneut zählen. Kein
   `localStorage`, kein Profil. Ohne `sessionStorage` wird nichts gesendet.
@@ -85,3 +86,32 @@ auf jeder Seite; `tools/levelseiten/herkunft-skript.test.mjs` führt die gebünd
 Abschnitt „Herkunft“ nach „Wo Spieler hängen“: Tabelle „Im Zeitraum“ (Domain, Besucher, dazu „andere“
 und „ohne fremde Seite (nur Kampagne)“), „Kampagne (von)“ und „Je Tag“ (Tag, Besucher, Herkunft,
 Kampagne). Zeitraum aus der Auswahl der Seite (Standard 30 Tage).
+Seit Migration 019 zusätzlich je Zeile die Spalte „Browser“ (Aufteilung je Domain, Kampagne, „andere“,
+„alle“ und je Tag, z. B. „Headless 30 · YouTube-App 5 · Chrome Android 3“).
+
+## Browser-Kategorie (Stand 11.12.2026, Migration `019_herkunft_browser.sql`)
+
+Anlass: viele Besuche mit Herkunft youtube.com ohne einen einzigen Levelstart. Ziel: echte Browser von
+automatischen Aufrufen (Headless-Browser, Crawler, Link-Vorschauen) unterscheiden.
+
+- **Nur serverseitig:** `server/src/browser.ts` ordnet den `User-Agent`-Kopf von `POST /api/herkunft`
+  einem Wort einer festen Liste zu: `chrome-android`, `chrome-desktop`, `chrome-ios`, `safari-ios`,
+  `safari-mac`, `firefox`, `edge`, `samsung`, `youtube-app` (In-App-Browser der YouTube-App),
+  `andere-app` (Facebook, Instagram, TikTok, Google-App, jede Android-WebView, iOS-Apps ohne „Safari/“),
+  `headless` (HeadlessChrome, Puppeteer, Playwright, Lighthouse, WebPageTest), `bot` (Crawler,
+  Link-Vorschauen, HTTP-Bibliotheken wie curl/python/Go, fehlender Kopf) und `sonstige`.
+  `chrome-ios` ist gegenüber dem ersten Vorschlag ergänzt, damit Chrome auf dem iPhone nicht in
+  „sonstige“ verschwindet.
+- **Gespeichert wird nur das Wort**, nie der User-Agent, keine Version, kein Gerätename. Der Kopf wird
+  nicht protokolliert (`LOG_OPTIONS` schreibt nur Methode und Pfad).
+- **Grenze der Aussage:** Die YouTube-App unter Android öffnet Links oft in Chrome Custom Tabs; diese
+  Besuche erscheinen als `chrome-android`. `youtube-app` erkennt nur die WebView der App
+  (`com.google.android.youtube/…`, iOS `com.google.ios.youtube/…`). Playwright mit Geräteprofil sendet
+  einen normalen Browser-User-Agent und ist nicht erkennbar.
+- **Tabelle:** Spalte `browser` (Check auf die Liste), Primärschlüssel `(day, domain, von, browser)`.
+  Zeilen von vor der Migration bekommen `unbekannt`, nicht `sonstige`: Sie wurden ohne Kategorie gezählt
+  und dürfen sich nicht mit „gemessen, aber nicht einzuordnen“ mischen; sonst wären z. B. die 185
+  youtube.com-Besuche vom 7.12. scheinbar „sonstige Browser“. Neue Zeilen ohne Angabe: `sonstige`.
+  Die Obergrenze von 500 Zeilen je Tag zählt jetzt Domain × Kampagne × Browser. Aufbewahrung unverändert.
+- **Bericht:** `browser` je Tag und Zeitraum, je Domain, je Kampagne und für „andere“ (nur als Summe
+  über alle seltenen Domains).

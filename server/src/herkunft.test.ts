@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { buildApp } from './app.ts';
@@ -73,8 +74,8 @@ test('POST /api/herkunft zählt je Tag und Domain, nach Normalisierung', async (
     assert.equal((await post(app, { domain: d })).statusCode, 204, d);
   }
   assert.deepEqual(await store.rows('2000-01-01'), [
-    { day: '2026-11-16', domain: 'news.ycombinator.com', von: '', anzahl: 3 },
-    { day: '2026-11-16', domain: 'reddit.com', von: '', anzahl: 1 },
+    { day: '2026-11-16', domain: 'news.ycombinator.com', von: '', browser: 'sonstige', anzahl: 3 },
+    { day: '2026-11-16', domain: 'reddit.com', von: '', browser: 'sonstige', anzahl: 1 },
   ]);
 });
 
@@ -88,7 +89,7 @@ test('ungültige Bündel werden abgewiesen und nicht gezählt', async () => {
 test('fremde Felder (Pfad, Kennung, Zeit) werden verworfen, nie gespeichert', async () => {
   const { app, store } = setup();
   assert.equal((await post(app, { domain: 'example.com', pfad: '/geheim?x=1', id: 'abc', zeit: '2026-11-16T10:00:00Z' })).statusCode, 204);
-  assert.deepEqual(await store.rows('2000-01-01'), [{ day: '2026-11-16', domain: 'example.com', von: '', anzahl: 1 }]);
+  assert.deepEqual(await store.rows('2000-01-01'), [{ day: '2026-11-16', domain: 'example.com', von: '', browser: 'sonstige', anzahl: 1 }]);
 });
 
 test('Lesen nur mit STATS_TOKEN oder als Admin; ohne Store keine Routen', async () => {
@@ -104,43 +105,46 @@ test('Lesen nur mit STATS_TOKEN oder als Admin; ohne Store keine Routen', async 
 
 test('bericht: neueste Tage zuerst, Domains nach Anzahl, unter 3 als „andere“ zusammengefasst', () => {
   const rows = [
-    { day: '2026-11-15', domain: 'news.ycombinator.com', von: '', anzahl: 37 },
-    { day: '2026-11-15', domain: 'reddit.com', von: '', anzahl: 3 },
-    { day: '2026-11-15', domain: 'blog.example.org', von: '', anzahl: 2 },
-    { day: '2026-11-15', domain: 'mastodon.social', von: '', anzahl: 1 },
-    { day: '2026-11-16', domain: 'google.com', von: '', anzahl: 4 },
-    { day: '2026-11-16', domain: 'blog.example.org', von: '', anzahl: 1 },
+    { day: '2026-11-15', domain: 'news.ycombinator.com', von: '', browser: 'sonstige', anzahl: 37 },
+    { day: '2026-11-15', domain: 'reddit.com', von: '', browser: 'sonstige', anzahl: 3 },
+    { day: '2026-11-15', domain: 'blog.example.org', von: '', browser: 'sonstige', anzahl: 2 },
+    { day: '2026-11-15', domain: 'mastodon.social', von: '', browser: 'sonstige', anzahl: 1 },
+    { day: '2026-11-16', domain: 'google.com', von: '', browser: 'sonstige', anzahl: 4 },
+    { day: '2026-11-16', domain: 'blog.example.org', von: '', browser: 'sonstige', anzahl: 1 },
   ];
+  const b = (anzahl: number) => [{ browser: 'sonstige', anzahl }];
   assert.deepEqual(bericht(rows), {
     tage: [
-      { day: '2026-11-16', besucher: 5, domains: [{ domain: 'google.com', anzahl: 4 }], andere: { domains: 1, anzahl: 1 }, ohneDomain: 0, kampagnen: [] },
+      { day: '2026-11-16', besucher: 5, browser: b(5), domains: [{ domain: 'google.com', anzahl: 4, browser: b(4) }], andere: { domains: 1, anzahl: 1, browser: b(1) }, ohneDomain: 0, kampagnen: [] },
       {
         day: '2026-11-15',
         besucher: 43,
+        browser: b(43),
         domains: [
-          { domain: 'news.ycombinator.com', anzahl: 37 },
-          { domain: 'reddit.com', anzahl: 3 },
+          { domain: 'news.ycombinator.com', anzahl: 37, browser: b(37) },
+          { domain: 'reddit.com', anzahl: 3, browser: b(3) },
         ],
-        andere: { domains: 2, anzahl: 3 },
-      ohneDomain: 0,
-      kampagnen: [],
+        andere: { domains: 2, anzahl: 3, browser: b(3) },
+        ohneDomain: 0,
+        kampagnen: [],
       },
     ],
     // over the period blog.example.org reaches 3 and is shown by name
     gesamt: {
       besucher: 48,
+      browser: b(48),
       domains: [
-        { domain: 'news.ycombinator.com', anzahl: 37 },
-        { domain: 'google.com', anzahl: 4 },
-        { domain: 'blog.example.org', anzahl: 3 },
-        { domain: 'reddit.com', anzahl: 3 },
+        { domain: 'news.ycombinator.com', anzahl: 37, browser: b(37) },
+        { domain: 'google.com', anzahl: 4, browser: b(4) },
+        { domain: 'blog.example.org', anzahl: 3, browser: b(3) },
+        { domain: 'reddit.com', anzahl: 3, browser: b(3) },
       ],
-      andere: { domains: 1, anzahl: 1 },
-    ohneDomain: 0,
-    kampagnen: [],
+      andere: { domains: 1, anzahl: 1, browser: b(1) },
+      ohneDomain: 0,
+      kampagnen: [],
     },
   });
-  assert.deepEqual(bericht([]), { tage: [], gesamt: { besucher: 0, domains: [], andere: { domains: 0, anzahl: 0 }, ohneDomain: 0, kampagnen: [] } });
+  assert.deepEqual(bericht([]), { tage: [], gesamt: { besucher: 0, browser: [], domains: [], andere: { domains: 0, anzahl: 0, browser: [] }, ohneDomain: 0, kampagnen: [] } });
 });
 
 test('GET /api/statistik/herkunft liefert den Bericht für den Zeitraum (Berliner Tage)', async () => {
@@ -150,7 +154,10 @@ test('GET /api/statistik/herkunft liefert den Bericht für den Zeitraum (Berline
   for (let i = 0; i < 3; i++) await post(app, { domain: 'news.ycombinator.com' });
   await post(app, { domain: 'selten.example.com' });
   const body = (await read(app, 30)).json();
-  assert.deepEqual(body.tage, [{ day: '2026-11-16', besucher: 4, domains: [{ domain: 'news.ycombinator.com', anzahl: 3 }], andere: { domains: 1, anzahl: 1 }, ohneDomain: 0, kampagnen: [] }]);
+  const b = (anzahl: number) => [{ browser: 'sonstige', anzahl }];
+  assert.deepEqual(body.tage, [
+    { day: '2026-11-16', besucher: 4, browser: b(4), domains: [{ domain: 'news.ycombinator.com', anzahl: 3, browser: b(3) }], andere: { domains: 1, anzahl: 1, browser: b(1) }, ohneDomain: 0, kampagnen: [] },
+  ]);
   // a domain below 3 never leaves the server by name
   assert.ok(!JSON.stringify(body).includes('selten'));
   assert.equal((await read(app, 60)).json().gesamt.besucher, 5);
@@ -174,14 +181,14 @@ test('Aufbewahrung: 13 Monate, gelöscht beim ersten Eintrag eines neuen Tages',
 
 test('höchstens MAX_DOMAINS_PER_DAY Domains je Tag; bekannte zählen weiter', async () => {
   const store = memoryHerkunftStore();
-  for (let i = 0; i < MAX_DOMAINS_PER_DAY; i++) await store.record('2026-11-16', `d${i}.example.com`, '');
-  await store.record('2026-11-16', 'neu.example.com', '');
-  await store.record('2026-11-16', 'd0.example.com', '');
+  for (let i = 0; i < MAX_DOMAINS_PER_DAY; i++) await store.record('2026-11-16', `d${i}.example.com`, '', 'sonstige');
+  await store.record('2026-11-16', 'neu.example.com', '', 'sonstige');
+  await store.record('2026-11-16', 'd0.example.com', '', 'sonstige');
   const rows = await store.rows('2026-11-16');
   assert.equal(rows.length, MAX_DOMAINS_PER_DAY);
   assert.equal(rows.find((r) => r.domain === 'd0.example.com')?.anzahl, 2);
   // a new day starts empty
-  await store.record('2026-11-17', 'neu.example.com', '');
+  await store.record('2026-11-17', 'neu.example.com', '', 'sonstige');
   assert.equal((await store.rows('2026-11-17')).length, 1);
 });
 
@@ -217,10 +224,10 @@ test('POST /api/herkunft mit Kampagne: mit und ohne Domain gezählt, fremde Wert
   assert.equal((await post(app, { von: 'reddit' })).statusCode, 204);
   assert.equal((await post(app, { von: 'irgendwas-langes' })).statusCode, 204);
   assert.deepEqual(await store.rows('2000-01-01'), [
-    { day: '2026-11-16', domain: '', von: 'google', anzahl: 1 },
-    { day: '2026-11-16', domain: '', von: 'reddit', anzahl: 1 },
-    { day: '2026-11-16', domain: '', von: 'sonstige', anzahl: 1 },
-    { day: '2026-11-16', domain: 'google.com', von: 'google', anzahl: 1 },
+    { day: '2026-11-16', domain: '', von: 'google', browser: 'sonstige', anzahl: 1 },
+    { day: '2026-11-16', domain: '', von: 'reddit', browser: 'sonstige', anzahl: 1 },
+    { day: '2026-11-16', domain: '', von: 'sonstige', browser: 'sonstige', anzahl: 1 },
+    { day: '2026-11-16', domain: 'google.com', von: 'google', browser: 'sonstige', anzahl: 1 },
   ]);
   // invalid campaign or invalid domain: the whole report is refused
   for (const b of [{ von: '' }, { von: 'mit leerzeichen' }, { von: 'a'.repeat(33) }, { domain: 'localhost', von: 'google' }, { domain: 'example.com', von: 'x.y' }]) {
@@ -231,25 +238,88 @@ test('POST /api/herkunft mit Kampagne: mit und ohne Domain gezählt, fremde Wert
 
 test('bericht: Kampagnen je Tag und im Zeitraum; Besuche ohne Domain extra ausgewiesen', () => {
   const rows = [
-    { day: '2026-11-16', domain: '', von: 'google', anzahl: 5 },
-    { day: '2026-11-16', domain: 'google.com', von: 'google', anzahl: 3 },
-    { day: '2026-11-16', domain: 'google.com', von: '', anzahl: 4 },
-    { day: '2026-11-16', domain: '', von: 'reddit', anzahl: 1 },
+    { day: '2026-11-16', domain: '', von: 'google', browser: 'sonstige', anzahl: 5 },
+    { day: '2026-11-16', domain: 'google.com', von: 'google', browser: 'sonstige', anzahl: 3 },
+    { day: '2026-11-16', domain: 'google.com', von: '', browser: 'sonstige', anzahl: 4 },
+    { day: '2026-11-16', domain: '', von: 'reddit', browser: 'sonstige', anzahl: 1 },
   ];
   const b = bericht(rows);
   assert.deepEqual(b.tage[0], {
     day: '2026-11-16',
     besucher: 13,
-    domains: [{ domain: 'google.com', anzahl: 7 }],
-    andere: { domains: 0, anzahl: 0 },
+    browser: [{ browser: 'sonstige', anzahl: 13 }],
+    domains: [{ domain: 'google.com', anzahl: 7, browser: [{ browser: 'sonstige', anzahl: 7 }] }],
+    andere: { domains: 0, anzahl: 0, browser: [] },
     ohneDomain: 6,
     kampagnen: [
-      { von: 'google', anzahl: 8 },
-      { von: 'reddit', anzahl: 1 },
+      { von: 'google', anzahl: 8, browser: [{ browser: 'sonstige', anzahl: 8 }] },
+      { von: 'reddit', anzahl: 1, browser: [{ browser: 'sonstige', anzahl: 1 }] },
     ],
   });
   assert.deepEqual(b.gesamt.kampagnen, b.tage[0].kampagnen);
   assert.equal(b.gesamt.ohneDomain, 6);
+});
+
+test('bericht: Aufteilung nach Browser je Domain, Kampagne, „andere“ und Tag', () => {
+  const rows = [
+    { day: '2026-12-08', domain: 'youtube.com', von: '', browser: 'headless', anzahl: 30 },
+    { day: '2026-12-08', domain: 'youtube.com', von: '', browser: 'youtube-app', anzahl: 2 },
+    { day: '2026-12-08', domain: 'youtube.com', von: 'presse', browser: 'bot', anzahl: 1 },
+    { day: '2026-12-08', domain: 'selten.example.com', von: '', browser: 'firefox', anzahl: 1 },
+    { day: '2026-12-08', domain: 'auch-selten.example.com', von: '', browser: 'firefox', anzahl: 1 },
+    { day: '2026-12-08', domain: '', von: 'presse', browser: 'safari-ios', anzahl: 2 },
+    { day: '2026-12-07', domain: 'youtube.com', von: '', browser: 'unbekannt', anzahl: 4 },
+  ];
+  const { tage, gesamt } = bericht(rows);
+  assert.deepEqual(tage[0].browser, [
+    { browser: 'headless', anzahl: 30 },
+    { browser: 'firefox', anzahl: 2 },
+    { browser: 'safari-ios', anzahl: 2 },
+    { browser: 'youtube-app', anzahl: 2 },
+    { browser: 'bot', anzahl: 1 },
+  ]);
+  assert.deepEqual(tage[0].domains, [
+    { domain: 'youtube.com', anzahl: 33, browser: [{ browser: 'headless', anzahl: 30 }, { browser: 'youtube-app', anzahl: 2 }, { browser: 'bot', anzahl: 1 }] },
+  ]);
+  // rare domains: only their sum, also per browser – never which domain had which browser
+  assert.deepEqual(tage[0].andere, { domains: 2, anzahl: 2, browser: [{ browser: 'firefox', anzahl: 2 }] });
+  assert.deepEqual(tage[0].kampagnen, [{ von: 'presse', anzahl: 3, browser: [{ browser: 'safari-ios', anzahl: 2 }, { browser: 'bot', anzahl: 1 }] }]);
+  // rows from before migration 019 keep their own word
+  assert.deepEqual(tage[1].domains, [{ domain: 'youtube.com', anzahl: 4, browser: [{ browser: 'unbekannt', anzahl: 4 }] }]);
+  assert.deepEqual(gesamt.domains[0], {
+    domain: 'youtube.com',
+    anzahl: 37,
+    browser: [{ browser: 'headless', anzahl: 30 }, { browser: 'unbekannt', anzahl: 4 }, { browser: 'youtube-app', anzahl: 2 }, { browser: 'bot', anzahl: 1 }],
+  });
+});
+
+test('POST /api/herkunft ordnet den User-Agent ein und speichert nur die Kategorie', async () => {
+  const { app, store } = setup();
+  const uas = [
+    'Mozilla/5.0 (Linux; Android 14; SM-A546B Build/UP1A.231005.007; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.6778.81 Mobile Safari/537.36 com.google.android.youtube/19.47.53 (Linux; U; Android 14; de_DE; SM-A546B; Build/UP1A.231005.007) gzip',
+    'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 com.google.ios.youtube/19.47.7 (iPhone15,2; U; CPU iOS 18_1 like Mac OS X; de_DE)',
+    'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0.0.0 Safari/537.36',
+    'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',
+  ];
+  for (const ua of uas) {
+    const res = await app.inject({ method: 'POST', url: '/api/herkunft', payload: { domain: 'youtube.com' }, headers: { 'user-agent': ua } });
+    assert.equal(res.statusCode, 204);
+  }
+  // no header at all: a script
+  assert.equal((await app.inject({ method: 'POST', url: '/api/herkunft', payload: { domain: 'youtube.com' }, headers: { 'user-agent': '' } })).statusCode, 204);
+  const rows = await store.rows('2000-01-01');
+  assert.deepEqual(
+    rows.map((r) => [r.browser, r.anzahl]),
+    [
+      ['bot', 1],
+      ['chrome-android', 1],
+      ['headless', 1],
+      ['youtube-app', 2],
+    ],
+  );
+  // nothing of the header itself is kept: no version, no device, no app version
+  const gespeichert = JSON.stringify(rows);
+  for (const teil of ['Mozilla', 'Android', 'iPhone', '19.47', 'SM-A546B', '131.0']) assert.ok(!gespeichert.includes(teil), teil);
 });
 
 // PostgreSQL (CI: service container); without TEST_DATABASE_URL skipped.
@@ -259,22 +329,59 @@ after(async () => {
   await sql?.end({ timeout: 5 });
 });
 
-test('Herkunft in PostgreSQL: Migration 018, addiert, Obergrenze je Tag, löscht nach 13 Monaten', { skip: !sql }, async () => {
+test('Migration 019: bestehende Zeilen werden „unbekannt“, neue ohne Angabe „sonstige“, Schlüssel mit Browser', { skip: !sql }, async () => {
+  const datei = (name: string) => readFileSync(fileURLToPath(new URL(`../migrations/${name}`, import.meta.url)), 'utf8');
+  // in a schema of its own, rolled back: 018, rows as they are live, then 019
+  const fertig = new Error('zurückrollen');
+  await assert.rejects(
+    sql!.begin(async (tx) => {
+      await tx`create schema mig019`;
+      await tx`set local search_path to mig019`;
+      await tx.unsafe(datei('018_herkunft.sql'));
+      await tx`insert into herkunft_tag (day, domain, von, anzahl) values ('2026-12-07', 'youtube.com', '', 185), ('2026-12-07', '', 'presse', 2)`;
+      await tx.unsafe(datei('019_herkunft_browser.sql'));
+      assert.deepEqual(
+        [...(await tx`select domain, von, browser, anzahl from herkunft_tag order by domain`)].map((r) => ({ ...r })),
+        [
+          { domain: '', von: 'presse', browser: 'unbekannt', anzahl: 2 },
+          { domain: 'youtube.com', von: '', browser: 'unbekannt', anzahl: 185 },
+        ],
+      );
+      // new rows without a category: „sonstige“; the same day, domain and campaign with another browser is a row of its own
+      await tx`insert into herkunft_tag (day, domain, von, anzahl) values ('2026-12-07', 'youtube.com', '', 1)`;
+      await tx`insert into herkunft_tag (day, domain, von, browser, anzahl) values ('2026-12-07', 'youtube.com', '', 'headless', 1)`;
+      assert.deepEqual(
+        [...(await tx`select browser from herkunft_tag where domain = 'youtube.com' order by browser`)].map((r) => r.browser),
+        ['headless', 'sonstige', 'unbekannt'],
+      );
+      // only words of the list, no user agent
+      await assert.rejects(tx.savepoint((sp) => sp`insert into herkunft_tag (day, domain, von, browser, anzahl) values ('2026-12-07', 'x.example.com', '', 'Mozilla/5.0 (X11)', 1)`));
+      const pk = await tx`
+        select a.attname from pg_index i join pg_attribute a on a.attrelid = i.indrelid and a.attnum = any(i.indkey)
+        where i.indrelid = 'mig019.herkunft_tag'::regclass and i.indisprimary order by array_position(i.indkey, a.attnum)`;
+      assert.deepEqual([...pk].map((r) => r.attname), ['day', 'domain', 'von', 'browser']);
+      throw fertig;
+    }),
+    (err) => err === fertig,
+  );
+});
+
+test('Herkunft in PostgreSQL: Migrationen 018 und 019, addiert, Obergrenze je Tag, löscht nach 13 Monaten', { skip: !sql }, async () => {
   await migrate(sql!, fileURLToPath(new URL('../migrations', import.meta.url)));
-  // only day, domain, campaign and count: no column for an address, a browser or a path
-  const cols = await sql!<{ column_name: string }[]>`select column_name from information_schema.columns where table_name = 'herkunft_tag' order by ordinal_position`;
-  assert.deepEqual(cols.map((c) => c.column_name), ['day', 'domain', 'von', 'anzahl']);
+  // only day, domain, campaign, browser category and count: no column for an address, a user agent or a path
+  const cols = await sql!<{ column_name: string }[]>`select column_name from information_schema.columns where table_name = 'herkunft_tag' and table_schema = 'public' order by ordinal_position`;
+  assert.deepEqual(cols.map((c) => c.column_name), ['day', 'domain', 'von', 'anzahl', 'browser']);
   await sql!`delete from herkunft_tag`;
   const store = herkunftStore(sql!);
-  await store.record('2025-10-15', 'alt.example.com', '');
-  await store.record('2026-11-15', 'news.ycombinator.com', '');
-  await store.record('2026-11-15', 'news.ycombinator.com', '');
-  await store.record('2026-11-15', 'reddit.com', '');
-  await store.record('2026-11-16', 'news.ycombinator.com', '');
+  await store.record('2025-10-15', 'alt.example.com', '', 'sonstige');
+  await store.record('2026-11-15', 'news.ycombinator.com', '', 'sonstige');
+  await store.record('2026-11-15', 'news.ycombinator.com', '', 'sonstige');
+  await store.record('2026-11-15', 'reddit.com', '', 'sonstige');
+  await store.record('2026-11-16', 'news.ycombinator.com', '', 'sonstige');
   assert.deepEqual(await store.rows('2026-11-01'), [
-    { day: '2026-11-15', domain: 'news.ycombinator.com', von: '', anzahl: 2 },
-    { day: '2026-11-15', domain: 'reddit.com', von: '', anzahl: 1 },
-    { day: '2026-11-16', domain: 'news.ycombinator.com', von: '', anzahl: 1 },
+    { day: '2026-11-15', domain: 'news.ycombinator.com', von: '', browser: 'sonstige', anzahl: 2 },
+    { day: '2026-11-15', domain: 'reddit.com', von: '', browser: 'sonstige', anzahl: 1 },
+    { day: '2026-11-16', domain: 'news.ycombinator.com', von: '', browser: 'sonstige', anzahl: 1 },
   ]);
   // the 16th removed the row of 15.10.2025 (older than 13 months)
   assert.deepEqual((await store.rows('2000-01-01')).map((r) => r.day), ['2026-11-15', '2026-11-15', '2026-11-16']);
@@ -285,18 +392,18 @@ test('Herkunft in PostgreSQL: Migration 018, addiert, Obergrenze je Tag, löscht
   await assert.rejects(sql!`insert into herkunft_tag (day, domain, von, anzahl) values ('2026-11-16', '', '', 1)`);
   await assert.rejects(sql!`insert into herkunft_tag (day, domain, von, anzahl) values ('2026-11-16', '', 'Freitext mit Leerzeichen', 1)`);
   // campaign without a referrer, and with one: separate rows
-  await store.record('2026-11-16', '', 'google');
-  await store.record('2026-11-16', 'google.com', 'google');
-  await store.record('2026-11-16', '', 'google');
+  await store.record('2026-11-16', '', 'google', 'sonstige');
+  await store.record('2026-11-16', 'google.com', 'google', 'sonstige');
+  await store.record('2026-11-16', '', 'google', 'sonstige');
   assert.deepEqual((await store.rows('2026-11-16')).filter((r) => r.von), [
-    { day: '2026-11-16', domain: '', von: 'google', anzahl: 2 },
-    { day: '2026-11-16', domain: 'google.com', von: 'google', anzahl: 1 },
+    { day: '2026-11-16', domain: '', von: 'google', browser: 'sonstige', anzahl: 2 },
+    { day: '2026-11-16', domain: 'google.com', von: 'google', browser: 'sonstige', anzahl: 1 },
   ]);
 
   await sql!`delete from herkunft_tag`;
-  for (let i = 0; i < MAX_DOMAINS_PER_DAY; i++) await store.record('2026-11-16', `d${i}.example.com`, '');
-  await store.record('2026-11-16', 'neu.example.com', '');
-  await store.record('2026-11-16', 'd0.example.com', '');
+  for (let i = 0; i < MAX_DOMAINS_PER_DAY; i++) await store.record('2026-11-16', `d${i}.example.com`, '', 'sonstige');
+  await store.record('2026-11-16', 'neu.example.com', '', 'sonstige');
+  await store.record('2026-11-16', 'd0.example.com', '', 'sonstige');
   const rows = await store.rows('2026-11-16');
   assert.equal(rows.length, MAX_DOMAINS_PER_DAY);
   assert.equal(rows.find((r) => r.domain === 'd0.example.com')?.anzahl, 2);

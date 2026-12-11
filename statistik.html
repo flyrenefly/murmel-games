@@ -263,10 +263,11 @@
       <section id="herkunft" hidden>
         <h2 data-i18n>Herkunft</h2>
         <p class="muted" data-i18n>Von welchen Seiten Besucher kamen: nur die Domain, einmal je Browser-Tab, ohne Kennung. Domains mit weniger als 3 Besuchern sind unter „andere“ zusammengefasst.</p>
+        <p class="muted" data-i18n>Browser: grobe Art, vom Server aus der Browserkennung abgeleitet (gespeichert wird nur die Art). „Headless“ und „Bot/Vorschau“ sind automatische Aufrufe; „unbekannt“ wurde vor der Einführung gezählt.</p>
         <h3 data-i18n>Im Zeitraum</h3>
         <table>
           <thead>
-            <tr><th scope="col" data-i18n>Domain</th><th scope="col" data-i18n>Besucher</th></tr>
+            <tr><th scope="col" data-i18n>Domain</th><th scope="col" data-i18n>Besucher</th><th scope="col" class="text" data-i18n>Browser</th></tr>
           </thead>
           <tbody id="h-gesamt"></tbody>
         </table>
@@ -274,7 +275,7 @@
         <p class="muted" data-i18n>Eigene Links mit Zusatz, z. B. murmel.games/?von=google. Werte außerhalb der Freigabeliste zählen als „sonstige“.</p>
         <table>
           <thead>
-            <tr><th scope="col" data-i18n>Kampagne</th><th scope="col" data-i18n>Besucher</th></tr>
+            <tr><th scope="col" data-i18n>Kampagne</th><th scope="col" data-i18n>Besucher</th><th scope="col" class="text" data-i18n>Browser</th></tr>
           </thead>
           <tbody id="h-kampagnen"></tbody>
         </table>
@@ -282,7 +283,7 @@
         <div class="scroll">
           <table>
             <thead>
-              <tr><th scope="col" data-i18n>Tag</th><th scope="col" data-i18n>Besucher</th><th scope="col" class="text" data-i18n>Herkunft</th><th scope="col" class="text" data-i18n>Kampagne</th></tr>
+              <tr><th scope="col" data-i18n>Tag</th><th scope="col" data-i18n>Besucher</th><th scope="col" class="text" data-i18n>Herkunft</th><th scope="col" class="text" data-i18n>Kampagne</th><th scope="col" class="text" data-i18n>Browser</th></tr>
             </thead>
             <tbody id="h-tage"></tbody>
           </table>
