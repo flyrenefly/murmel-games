@@ -69,6 +69,8 @@ export interface Toucher {
   shielded?: boolean;
   /** Which actor (st_portal): 'horse', 'pearl_white' or empty. */
   actor?: string;
+  /** Another actor's owner (horse with attribute owner): it wields that player's first item. */
+  owner?: number;
 }
 
 /** A marble: black (the player's) or white (second marble, swapped with the yin-yang). */
@@ -535,7 +537,7 @@ export class PhysicsWorld {
       this.advance(e, forces.get(e)!);
       // Other actors hit stones too (Oxyd stones open for any actor), but do not touch them.
       // by -2: the bug (BreakStone st_break_bug breaks under it)
-      this.collide(e, onContact, { by: e.kind === 'bug' ? -2 : -1, color: e.kind === 'killer' ? e.color : 2, actor: e.kind });
+      this.collide(e, onContact, { by: e.kind === 'bug' ? -2 : -1, color: e.kind === 'killer' ? e.color : 2, actor: e.kind, owner: e.owner });
       this.keepInWorld(e);
     }
   }
@@ -753,10 +755,11 @@ export class PhysicsWorld {
       const { by, color } = who;
       if (isNew && kind === -3 && (by >= 0 || speed >= HIT_SPEED)) {
         // Marbles also feel soft touches (death stones); hit = above the hit threshold.
-        onContact({ kind: 'object', col, row, speed, nx, ny, vn, hit: speed >= HIT_SPEED, by, color, vx: vel.x, vy: vel.y });
+        onContact({ kind: 'object', col, row, speed, nx, ny, vn, hit: speed >= HIT_SPEED, by, color, vx: vel.x, vy: vel.y, owner: who.owner });
       } else if (isNew && kind !== -3 && speed >= HIT_SPEED) {
         onContact(kind >= 0 ? { kind: 'signal', index: kind, speed, by, color } : { kind: 'wall', speed, by, color });
       }
+      if (isNew && by < 0) (b as Enemy).stoneBounce(col, row);
     }
     b.nowTouching.add(key);
   }

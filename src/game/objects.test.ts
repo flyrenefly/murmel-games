@@ -1309,8 +1309,9 @@ describe('ObjectWorld', () => {
       const w = new ObjectWorld([], W, {}, env, () => 0);
       w.inventory.push("it_seed_wood");
       w.dropItem(4.5, 0.5);
-      w.update(SEED_GROW_MS);
-      w.update(BOX_GROW_MS);
+      w.update(SEED_GROW_MS - 10);
+      expect(floors["4,0"]).toBe("fl_water");
+      w.update(10); // at once, without growing up first (BoxStone::on_floor_change)
       expect(floors["4,0"]).toBe("fl_wood_framed_h");
       expect(w.blockAt(4, 0)).toBe(0);
     });

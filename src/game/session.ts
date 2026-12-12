@@ -357,6 +357,7 @@ export class GameSession {
       objects.actorStep(e.pos.x, e.pos.y, -1);
       if (e.owner !== undefined) objects.ownerPickup(e.pos.x, e.pos.y, e.owner);
     }
+    objects.othersAt(ph.enemies);
     objects.update(PHYSICS_DT * 1000);
     this.handleObjectEvents(objects.events);
     // ChangeMeditation → server::FinishLevel: all pearls rest in hollows
@@ -473,7 +474,8 @@ export class GameSession {
       // Switches sound metallic (Switch::collision_sound), doors like stone.
       if (objects.objects.some((o) => (o.cls === 'switch' || o.cls === 'laserswitch' || o.cls === 'coinslot' || o.cls === 'keyswitch') && o.col === c.col && o.row === c.row)) this.ui.sound('metal', c.speed);
       else this.ui.sound('stone', c.speed);
-      objects.hit(c.col, c.row, c.color, c.nx, c.ny, c.vn, c.vx, c.vy, c.by);
+      if (c.by >= 0) objects.hit(c.col, c.row, c.color, c.nx, c.ny, c.vn, c.vx, c.vy, c.by);
+      else objects.actorHit(c.col, c.row, c.owner, c.color, c.nx, c.ny, c.vn, c.vx, c.vy, c.by);
       return;
     }
     this.ui.sound('stone', c.speed); // Enigma: every stone hit makes the stone sound

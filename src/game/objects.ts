@@ -706,6 +706,8 @@ export class ObjectWorld {
   private nextId = 0;
   /** Cell of each marble's centre (-1 = gone); init = false until its first marbleAt. */
   private marbles: { col: number; row: number; init: boolean }[] = [];
+  /** Cells and masses of the other actors (rotors, tops, horses …): they press triggers and scales too. */
+  private others: { col: number; row: number; mass: number }[] | null = null;
 
   constructor(
     defs: readonly ObjectDef[],
@@ -1501,8 +1503,8 @@ export class ObjectWorld {
     }
   }
 
-  /** Stone::send_impulse: a stone receives an impulse in Enigma direction d. */
-  private sendImpulse(col: number, row: number, d: number): void {
+  /** Stone::send_impulse: a stone receives an impulse in Enigma direction d (from a rotator: it turns boulders). */
+  private sendImpulse(col: number, row: number, d: number, rotator = false): void {
     const [dx, dy] = STEPS[d];
     const hit = this.at(col, row).filter((o) => !o.gone && !isItem(o));
     for (const o of [...this.at(col, row)]) {
@@ -1520,8 +1522,10 @@ export class ObjectWorld {
       else if (o.cls === 'shogun') this.shogunMove(o, dx, dy);
       else if (o.cls === 'lightpassenger' && (o.state === 0 || !this.lit.has(o.row * this.width + o.col))) this.push(o, dx, dy);
       else if ((o.cls === 'rotator' && rotatorMovable(o)) || (o.cls === 'mirror' && mirrorFlags(o).movable)) this.push(o, dx, dy);
-      else if (o.cls === 'boulder' && o.boulder?.phase !== 'falling') this.boulderMove(o, d);
-      else if (o.cls === 'puzzle' && !o.puzzle) this.moveCluster(o, dx, dy);
+      else if (o.cls === 'boulder' && o.boulder?.phase !== 'falling') {
+        if (rotator) this.boulderTurn(o, d); // BoulderStone::on_impulse: setDir, then the move
+        this.boulderMove(o, d);
+      } else if (o.cls === 'puzzle' && !o.puzzle) this.moveCluster(o, dx, dy);
     }
     // Stone::on_impulse: move first, then propagateImpulse to the wired fellows
     for (const o of hit) this.propagateWire(o, d);
@@ -1851,9 +1855,23 @@ export class ObjectWorld {
     if (this.inventory.length > 1) this.inventory.push(this.inventory.shift()!);
   }
 
+  /** Whose item a stone hit by another actor looks at: its owner's, null = it has none; undefined: the player's. */
+  private wielder: number | null | undefined;
+
   /** player::WieldedItemIs: the first inventory item. */
   private wields(kind: string): boolean {
-    return this.inventory[0] === kind;
+    if (this.wielder === null) return false;
+    return (this.wielder === undefined ? this.inventory : this.inventories[this.wielder])?.[0] === kind;
+  }
+
+  /** Another actor (no marble) hits the stone in this cell; only one with an owner wields an item. */
+  actorHit(col: number, row: number, owner: number | undefined, ...hit: [color: number, nx: number, ny: number, vn: number, vx: number, vy: number, by: number]): void {
+    this.wielder = owner ?? null;
+    try {
+      this.hit(col, row, ...hit);
+    } finally {
+      this.wielder = undefined;
+    }
   }
 
   private add(kind: string, cls: ObjectClass, col: number, row: number): GameObject {
@@ -3365,7 +3383,7 @@ export class ObjectWorld {
         const w = o.row + L_DY[d];
         const n = r.neighbors?.[d];
         if (!n || n.gone || n.col !== c || n.row !== w) continue;
-        this.sendImpulse(c, w, o.state === 0 ? (d + 3) % 4 : (d + 1) % 4);
+        this.sendImpulse(c, w, o.state === 0 ? (d + 3) % 4 : (d + 1) % 4, true);
       }
     }
     if (this.now - r.since >= ROTATOR_TURN_MS) {
@@ -3466,7 +3484,7 @@ export class ObjectWorld {
 
   /**
    * ScalesFloor::updateIState: pressed by a stone (not hollow; puzzles always) or by the mass of the
-   * actors in the cell (marbles 1, pearls 0.7; not jumping) reaching min (1.8). The first check acts not.
+   * actors in the cell (marbles 1, pearls 0.7, horses 1.2 …; not jumping) reaching min (1.8). The first check acts not.
    */
   private scalesStep(o: GameObject): void {
     const stone = this.env.stoneAt(o.col, o.row) || this.at(o.col, o.row).some((x) => !x.gone && !isItem(x) && x.kind !== 'st_stoneimpulse_hollow');
@@ -3475,6 +3493,7 @@ export class ObjectWorld {
       // ScalesFloor "_update_mass": the actor with the weights it carries (it_weight mass 10)
       if (m.init && m.col === o.col && m.row === o.row) mass += (this.isPearl(i) ? 0.7 : 1) + 10 * (this.inventories[this.ownerOf(i)] ?? this.inventory).filter((k) => k === 'it_weight').length;
     });
+    for (const a of this.others ?? []) if (a.col === o.col && a.row === o.row) mass += a.mass;
     const on = stone || mass >= numAttr(o.attrs.min, 1.8) ? 1 : 0;
     if (o.scales === undefined) {
       o.scales = true;
@@ -3973,6 +3992,19 @@ export class ObjectWorld {
     }
   }
 
+  /**
+   * BoxStone::maybe_fall_or_stopfire: on abyss, water or swamp a box becomes a bridge. A box that
+   * just grew from a seed falls at once (World::stone_change → on_floor_change asks for no state),
+   * so a field is filled after the seed's time alone (Enignimm: the next boulder comes right behind).
+   */
+  private sinkBox(o: GameObject): void {
+    if (o.kind === 'st_greenbrown' || !SINK_FLOORS.has(this.env.floorAt(o.col, o.row))) return;
+    o.gone = true;
+    this.unplace(o);
+    this.env.setFloor(o.col, o.row, bridgeFloor(o.kind));
+    this.events.push({ type: 'floor', col: o.col, row: o.row });
+  }
+
   /** Landmine::explode → it_explosion_hollow. */
   private explode(o: GameObject): void {
     if (o.exploding !== undefined) return;
@@ -4030,17 +4062,33 @@ export class ObjectWorld {
     return null;
   }
 
-  /** Trigger::updateIState: pressed by the marble or a stone on it. */
+  /** Trigger::updateIState: pressed by a marble, another actor or a stone on it. */
   private updateTriggers(col: number, row: number): void {
     this.floodCheck(col, row);
     const pressed =
-      this.marbles.some((m) => m.col === col && m.row === row) || this.at(col, row).some((x) => (x.cls === 'box' || x.cls === 'puzzle') && !x.gone);
+      this.marbles.some((m) => m.col === col && m.row === row) || this.others?.some((a) => a.col === col && a.row === row) || this.at(col, row).some((x) => (x.cls === 'box' || x.cls === 'puzzle') && !x.gone);
     for (const o of this.at(col, row)) {
       if (o.cls !== 'trigger' || o.state === (pressed ? 1 : 0)) continue;
       o.state = pressed ? 1 : 0;
       this.events.push({ type: 'sound', name: pressed ? 'triggerdown' : 'triggerup' });
       this.performAction(o, pressed);
     }
+  }
+
+  /** Trigger::actor_enter / actor_leave for the actors that are no marbles; call after every physics step. */
+  othersAt(actors: readonly { pos: { x: number; y: number }; mass: number }[]): void {
+    const before = this.others;
+    const now = (this.others = actors.map((a) => ({ col: Math.floor(a.pos.x), row: Math.floor(a.pos.y), mass: a.mass })));
+    now.forEach((a, i) => {
+      const b = before?.[i];
+      if (b && b.col === a.col && b.row === a.row) return;
+      if (!before) {
+        for (const o of this.at(a.col, a.row)) if (o.cls === 'trigger') o.state = 1; // no action at start
+        return;
+      }
+      if (b) this.updateTriggers(b.col, b.row);
+      this.updateTriggers(a.col, a.row);
+    });
   }
 
   /** Every marble whose centre is in this cell shatters (a stone moved onto it). */
@@ -4259,6 +4307,7 @@ export class ObjectWorld {
         }
         this.shatterAt(o.col, o.row);
         this.updateTriggers(o.col, o.row);
+        this.sinkBox(box);
       }
       // BoxStone::animcb: grown; on abyss, water or swamp it becomes a bridge.
       if (o.cls === 'box' && !o.gone && o.growing !== undefined && this.now - o.growing >= BOX_GROW_MS) {
@@ -4269,12 +4318,7 @@ export class ObjectWorld {
           this.env.setStaticStone(o.col, o.row, 'st_greenbrown');
           continue;
         }
-        if (SINK_FLOORS.has(this.env.floorAt(o.col, o.row))) {
-          o.gone = true;
-          this.unplace(o);
-          this.env.setFloor(o.col, o.row, bridgeFloor(o.kind));
-          this.events.push({ type: 'floor', col: o.col, row: o.row });
-        }
+        this.sinkBox(o);
       }
     }
     this.heatingStep();
@@ -4356,6 +4400,7 @@ export class ObjectWorld {
     if (growing) {
       o.growing = this.now;
       this.shatterAt(col, row);
+      this.sinkBox(o);
     }
     if (o.cls === 'timer' && o.state === 1) this.startTimer(o);
     if (o.cls === 'puzzle') this.autoJoinCluster(o);

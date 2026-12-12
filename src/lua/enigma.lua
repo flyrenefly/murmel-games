@@ -97,7 +97,12 @@ POS.__mul = function(a, b)
 end
 POS.__div = function(a, b) return newpos(a.x / b, a.y / b) end
 POS.__eq = function(a, b) return a.x == b.x and a.y == b.y end
-POS.__len = function(a) return math.sqrt(a.x * a.x + a.y * a.y) end
+-- lua.cc centerPosition: #pos and #obj give the centre of the cell
+POS.__len = function(a)
+  local p = topos(a)
+  if not p then error("Invalid center position value type", 2) end
+  return newpos(math.floor(p.x) + 0.5, math.floor(p.y) + 0.5)
+end
 POS.__tostring = function(a) return "po(" .. a.x .. ", " .. a.y .. ")" end
 
 local function newpolist(list)
@@ -360,6 +365,7 @@ OBJ.__add = function(a, b)
   return POS.__add(a, b)
 end
 OBJ.__sub = function(a, b) return POS.__sub(a, b) end
+OBJ.__len = POS.__len
 OBJ.__concat = POLIST.__concat
 OBJ.__tostring = function(o) return "object " .. tostring(o._ref) end
 

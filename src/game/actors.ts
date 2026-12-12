@@ -127,19 +127,9 @@ export class Enemy {
     let dy = t[1] - this.pos.y;
     let d = Math.hypot(dx, dy);
     if (d < (this.steady ? 0.2 : 0.1)) {
-      this.onReached?.();
-      if (this.horseStrength < 0) return [0, 0];
-      this.destIdx++;
-      if (this.destIdx >= this.dests.length) {
-        if (!this.loop) {
-          this.destIdx = this.dests.length; // AUTOMOVE off until Lua sets new destinations
-          this.horseTarget = null;
-          return [0, 0];
-        }
-        this.destIdx = 0;
-      }
-      t = this.horseTarget = this.dests[this.destIdx];
-      if (!t) return [0, 0];
+      this.targetReached();
+      if (this.horseStrength < 0 || !this.horseTarget) return [0, 0];
+      t = this.horseTarget;
       dx = t[0] - this.pos.x;
       dy = t[1] - this.pos.y;
       d = Math.hypot(dx, dy);
@@ -150,6 +140,32 @@ export class Enemy {
       return [(-this.vel.x / v) * this.horseStrength, (-this.vel.y / v) * this.horseStrength];
     }
     return d > 0 ? [(dx / d) * this.horseStrength, (dy / d) * this.horseStrength] : [0, 0];
+  }
+
+  /** Horse::updateTarget at a reached target: the action (onReached), then the next destination. */
+  private targetReached(): void {
+    this.onReached?.();
+    if (this.horseStrength < 0) return;
+    this.destIdx++;
+    if (this.destIdx >= this.dests.length) {
+      if (!this.loop) {
+        this.destIdx = this.dests.length; // AUTOMOVE off until Lua sets new destinations
+        this.horseTarget = null;
+        return;
+      }
+      this.destIdx = 0;
+    }
+    this.horseTarget = this.dests[this.destIdx] ?? null;
+  }
+
+  /** Horse::afterStoneBounce: the stone it bounced off stands on its target, so the target is reached. */
+  stoneBounce(col: number, row: number): void {
+    const t = this.horseTarget;
+    if (this.kind !== 'horse' || this.horseStrength < 0 || !t || Math.floor(t[0]) !== col || Math.floor(t[1]) !== row) return;
+    if (this.newDest) {
+      this.newDest = false;
+      this.horseTarget = this.dests[this.destIdx] ?? null;
+    } else this.targetReached();
   }
 
   /**
