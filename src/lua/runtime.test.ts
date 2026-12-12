@@ -189,6 +189,19 @@ end`,
     expect(w.tiles).toEqual(['2,3 fl_lawn {}', '4,5 fl_lawn {}']);
   });
 
+  it('#obj and #pos are the centre of the cell (lua.cc centerPosition: Enignimm, The Inferno, Pairs II)', async () => {
+    const w = fakeHost([{ ref: 'a', l: 'st', x: 14, y: 3, a: { name: 'portu' } }]);
+    const lua = await startLua(
+      `function f()
+  wo["Result"] = tostring(#no["portu"]) .. " " .. tostring(#no["portu"] + {0, -1}) .. " " .. tostring(#po(6.2, 2.9)) .. " " .. #no["portu*"] .. " " .. tostring(#po["portu"])
+end`,
+      w.host,
+    );
+    lua.callback('f', true, 'a');
+    expect(lua.lastError).toBe('');
+    expect(w.host.world('Result')).toBe('po(14.5, 3.5) po(14.5, 2.5) po(6.5, 2.5) 1 po(14.5, 3.5)');
+  });
+
   it('reports Lua errors instead of throwing', async () => {
     const w = fakeHost([]);
     const lua = await startLua('function boom() wo:world() end', w.host);

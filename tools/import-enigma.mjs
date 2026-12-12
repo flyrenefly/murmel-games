@@ -473,16 +473,6 @@ function runtimeKind(kind) {
 }
 
 /**
- * Levels that pass every check but would not play right, with the reason (found by playing them
- * through with tools; each one names what is missing).
- */
-const KNOWN_BROKEN = new Map([
-  // the horse plays Nim: it must press the trigger at home (horsehome) and push boulders; in Murmel
-  // only marbles press triggers and scales (Enigma: every actor that does not fly, Trigger::actor_enter)
-  ['enigma_ii/ral52_1', 'Pferd muss Auslöser drücken (Akteure auf Auslösern nicht gebaut)'],
-]);
-
-/**
  * Levels whose init ends in a loop that waits for what its own world building makes – on the exported
  * world (already built) it never ends. Each was read: the loop is the last call and only writes the
  * world (ignored in Murmel's init); everything the callbacks need is defined before. Instruction budget.
@@ -618,8 +608,6 @@ function followInit(key, code) {
 
 function convert(pack, meta, xml, exp, lua) {
   blockers = new Set();
-  const broken = KNOWN_BROKEN.get(`${pack}/${meta.xpath.replace(/^\.\//, '')}`);
-  if (broken) reject(broken);
   return finish(convertLevel(pack, meta, xml, exp, lua));
 }
 

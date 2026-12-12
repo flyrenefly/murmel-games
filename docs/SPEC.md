@@ -202,8 +202,9 @@ Stufe 1 deckt die häufigsten Mechanik-Bausteine ab, Vorlage ist der Enigma-Quel
   die Murmel (Yin-Yang). Auf Touchgeräten gibt es den Knopf „Ablegen“. Ein abgelegter Samen,
   ein daraufgeschobener Stein oder die Nachricht grow/signal lässt ihn wachsen: 13 Bilder à
   120 ms, dann st_box_wood_growing (3 × 130 ms; berührte Murmeln zerspringen, ein Stein im
-  Feld wird ersetzt), danach eine normale Holzkiste – auf Abgrund, Wasser und Sumpf eine
-  Brücke. Die übrigen Samen (greenbrown, volcano, hay) und die Oxyd-Sonderregel (Samen auf
+  Feld wird ersetzt), danach eine normale Holzkiste – auf Abgrund, Wasser und Sumpf
+  sofort nach den 13 Bildern eine Brücke, ohne erst auszuwachsen (`BoxStone::on_floor_change` fragt nicht
+  nach dem Zustand; ab 12.12.2026, vorher 390 ms zu spät). Die übrigen Samen (greenbrown, volcano, hay) und die Oxyd-Sonderregel (Samen auf
   Gitter wird Holzboden) fehlen noch.
 - **st_brownie und *_movable** (`StandardStones.cc`, `GlassStones.cc`): einfache Steine mit
   MOVABLE_STANDARD – geschoben wie eine Holzkiste, versinken aber nicht und bauen keine
@@ -224,7 +225,9 @@ Stufe 1 deckt die häufigsten Mechanik-Bausteine ab, Vorlage ist der Enigma-Quel
   Auslöser – ein Oxyd-Stein öffnet sich dann wie bei einem Treffer. Auf einem Abgrund
   stürzt er ab (Sturzanimation, dann weg), Wasser hält ihn nicht auf. Die Murmel kann ihn
   nicht schieben; Impulssteine bewegen ihn. Nachrichten turn, turnback, flip
-  (counterclock). Offen: Zauberstab, Licht (Laser), Rotatoren.
+  (counterclock). Der Zauberstab kehrt ihn um. Der Impuls eines Rotators dreht ihn erst in die
+  Stoßrichtung und schiebt ihn dann (`BoulderStone::on_impulse`, ab 12.12.2026); vorher rollte er zurück.
+  Offen: Licht (Laser).
 - **it_magicwand** und Inventardrehung (`SimpleItems.cc`, `player.cc`): gewöhnlicher
   Gegenstand (Aufheben unter 0,3 zur Feldmitte, bei jedem Schritt – wie in Enigma wird ein
   abgelegter Gegenstand nahe der Mitte sofort wieder aufgehoben). Er wirkt, wenn er vorn
@@ -420,7 +423,8 @@ Stufe 1 deckt die häufigsten Mechanik-Bausteine ab, Vorlage ist der Enigma-Quel
   liegt oder die Masse der Kugeln im Feld (Murmel 1, Perle 0,7, nicht im Sprung) `min`
   (Standard 1,8) erreicht – eine Murmel allein reicht nicht. Wechsel: Aktion true/false und
   Klang wie beim Auslöser; der Anfangszustand löst nichts aus. Bild `fl_scales` 0/1 über dem
-  Grundboden. Offen: Gegner und Gegenstandsmasse (it_weight).
+  Grundboden. Gegner, die nicht springen, zählen mit ihrer Masse
+  mit und drücken auch Auslöser (it_trigger), wie jede Kugel in Enigma (ab 12.12.2026).
 - **it_crack_i/s/m/l(_water)** (`Crack.cc`): Betritt eine Kugel (nicht im Sprung) das Feld,
   wächst der Riss mit Wahrscheinlichkeit `fragility` (Standard `wo["Fragility"]` 1; unsichtbare
   auch mit `spreading`) eine Stufe; bis „groß“ bekommen die vier Nachbarböden (nicht Abgrund,
@@ -688,8 +692,10 @@ Stufe 1 deckt die häufigsten Mechanik-Bausteine ab, Vorlage ist der Enigma-Quel
   Jedes Ziel liegt wie bei `getDestinationByIndex` in der Zellmitte (`centeredPos`), auch im Export;
   Namen, die nichts benennen, fallen weg. Exportierte Ziellisten trennt der Export mit „;“ (eine
   Position selbst ist „x,y“; bis 15.11. zerlegte der Import sie am Komma und lehnte Ariadne ab).
-  Abweichung: das Weiterzählen bei Steinberührung am Ziel (`afterStoneBounce`) fehlt. Pferde mit
-  anderer Aktion oder Besitzer (steuerbar) werden weiter abgelehnt. Freigeschaltet: Ariadne
+  Prallt das Pferd vom Stein im Zielfeld ab, gilt das Ziel als erreicht (`Horse::afterStoneBounce`, ab
+  12.12.2026). Ein Pferd mit `owner` benutzt beim Anstoßen den Gegenstand in der Hand dieses Spielers
+  (Enignimm: es dreht Felsbrocken mit seinem Zauberstab), eines ohne Besitzer keinen. Pferde mit
+  anderer Aktion werden weiter abgelehnt. Freigeschaltet: Ariadne
   (andreas40_2), Pairs II (ssch02_1), Rainbow~Meditation II (mecke72_1, Ziel „ho2“ gibt es nicht).
 - **st_portal_horse / _pearl** (`PortalStone.cc`): schwebender Stein, nur das Pferd (bzw. die weiße Perle)
   fährt hindurch, alle anderen prallen ab.
@@ -1021,6 +1027,7 @@ ein Schalter spiegelt (`pento.mirror`). Liegen alle 60 Zielfelder voll, macht ei
   die Nachricht `shuffle`).
 - **`po["name"]`** (lua.cc dispatchPositionsReadAccess): benannte Position oder Position des
   benannten Objekts, mit `*`/`?` eine Positionsliste; `po["name"] = pos` benennt eine Position.
+  `#pos` und `#objekt` sind die Mitte des Feldes (lua.cc `centerPosition`, ab 12.12.2026).
 - **Benannte Oxyd-Steine** behalten ihre eigenen `_`-Attribute (`_kind`) für Lua.
 - **Karten in Variablen** (`wo:drawMap(ti, pos, karte ^ drehung)`): der Import nimmt alle
   `ti`-Arten des Levels als mögliche Laufzeitkacheln (unbekannte führen zur Ablehnung).
