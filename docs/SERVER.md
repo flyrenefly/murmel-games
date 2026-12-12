@@ -276,7 +276,8 @@ direkt über seine IP (SNI `murmel.games`), unabhängig vom DNS.
   Adresse (Handänderung) greift er nicht ein. AAAA-Einträge legt er nicht an (der Notbetrieb läuft über IPv4).
 - **Benachrichtigung:** Jede Umschaltung, eine Warnung und jede Störung des Wächters legt ein GitHub-Issue an,
   das `@flyrenefly` erwähnt (Mail und Push über GitHub). Beim Rückweg wird das Notbetriebs-Issue kommentiert und
-  geschlossen.
+  geschlossen. Die Meldung „Notbetrieb-Wächter gestört“ schließt der nächste fehlerfreie Lauf von selbst
+  (seit 12.12.2026); vorher unterdrückte eine offene Meldung jede weitere Störungsmeldung.
 - **Schlüssel:** Geheimnis `IONOS_DNS_API_KEY` im Repo (Format `Präfix.Geheimnis`, IONOS-Entwicklerportal).
   Ohne Schlüssel prüft der Wächter nur und warnt per Issue.
 - Handstart: Actions → „Notbetrieb-Wächter“ → Run workflow; „Nur prüfen“ ist dort voreingestellt.
