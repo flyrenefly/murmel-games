@@ -605,6 +605,8 @@ TILE.__index = {
 
 ti = setmetatable({}, {
   __name = "tiles",
+  -- attributes travel as text, decode() makes "9" a number: the tile of that name (Cross Mail: ti[sender._pipe])
+  __index = function(t, k) if type(k) == "number" then return rawget(t, num(k)) end end,
   __newindex = function(t, k, v) rawset(t, k, astile(v)) end,
   __call = function(_, v) return astile(v) end,
 })

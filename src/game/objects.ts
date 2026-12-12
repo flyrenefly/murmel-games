@@ -4091,6 +4091,18 @@ export class ObjectWorld {
     });
   }
 
+  /**
+   * Trigger::message "_init": below Enigma compatibility 1.10 the triggers pressed at the start act,
+   * row by row. The export is taken right then: its doors and bridges still show the state their
+   * animation starts from (Door / BridgeFloor::externalState), so the action runs here once more.
+   */
+  startTriggers(): void {
+    if (this.compat >= 1.1) return;
+    const pressed = this.objects.filter((o) => o.cls === 'trigger' && o.state === 1 && !o.gone && o.col >= 0);
+    pressed.sort((a, b) => a.row - b.row || a.col - b.col);
+    for (const o of pressed) this.performAction(o, true);
+  }
+
   /** Every marble whose centre is in this cell shatters (a stone moved onto it). */
   private shatterAt(col: number, row: number): void {
     this.marbles.forEach((m, i) => {

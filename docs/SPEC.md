@@ -551,6 +551,12 @@ Stufe 1 deckt die häufigsten Mechanik-Bausteine ab, Vorlage ist der Enigma-Quel
   umbenannt (ganze MessageRenaming-Tabelle: openclose, onoff, trigger, direction je Empfänger, z. B. onoff am
   Laser → toggle, trigger am Oxyd → open). Aktion `ignite` zündet brennbare Böden, Dynamit, Bomben, Risse. Aktionen `turn` und
   `turnback` gehen an Spiegel (mit `counterclock`), Laser, Felsbrocken und Drehkreuze.
+  Auslöser, die schon beim Start gedrückt sind, führen unter 1.10 ihre Aktion aus (`Trigger::message`
+  „_init“, zeilenweise; `ObjectWorld.startTriggers`). Der Export entsteht genau dann: Türen und
+  Brücken stehen darin noch im Ausgangszustand ihrer Bewegung, Lua-Variablen fehlen. Betrifft
+  Khun Phan, Map It Out, Cannonball, No way out?, Step gently!, Quadropolis und Parish Fair.
+- **Attribute in Lua:** `color` ist bei Durchlass- und Schachsteinen der Zustand (lesen und setzen,
+  Involution). Attribute laufen als Text; `ti[9]` findet deshalb auch die Kachel `ti["9"]` (Cross Mail).
 - **ot_wire / `fellows`** (`Wire.cc`, `Stone::propagateImpulse`): Verdrahtete Steine bekommen
   denselben Stoß, nachdem der gestoßene Stein sich bewegt hat; weitergereicht wird er nicht.
   Gezeichnet als lila Linien (Wire::postAddition). `selection` (Überraschung) fehlt noch.
