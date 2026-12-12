@@ -42,6 +42,9 @@ export function enemyOf(level: Level, physics: PhysicsWorld, n: number): Enemy |
   return physics.enemies[level.actors.slice(0, n - 1).filter((x) => enemyKind(x.k)).length] ?? null;
 }
 
+/** Stones whose colour is their state (0 black, 1 white): getAttr("color") = state. */
+const COLOR_STATE = /^st_(passage|chess)/;
+
 /** SlopeFloor.cc: shape → direction index (xforce/yforce), as tools/import-enigma.mjs SLOPE_DIR. */
 const SLOPE_DIR: Record<string, number> = { '': -1, pw: 0, ps: 1, pe: 2, pn: 3, inw: 4, isw: 5, ise: 6, ine: 7, onw: 4, osw: 5, ose: 6, one: 7, tw: 0, ts: 1, te: 2, tn: 3, twl: 4, tsl: 5, tel: 6, tnl: 7, twr: 5, tsr: 6, ter: 7, tnr: 4 };
 const SLOPE_X = [-1, 0, 1, 0, -1, -1, 1, 1];
@@ -310,6 +313,8 @@ export function makeLuaHost(w: LuaWorld, world: Record<string, string>, force: {
           if (s !== undefined && s !== null) return String(s);
         }
         if (key === 'state') return String(o.state);
+        // PassageStone / ChessStone::getAttr: the colour is the state (Involution)
+        if (key === 'color' && COLOR_STATE.test(o.kind)) return String(o.state);
         // PuzzleStone: hollow is an object flag; intensity (libpuzzle's shuffle) defaults to 3 (objects.xml)
         if (o.cls === 'puzzle' && key === 'hollow') return o.attrs.$hollow === 'true' ? 'true' : 'false';
         if (o.cls === 'puzzle' && key === 'intensity') return o.attrs.intensity ?? '3';
@@ -370,6 +375,12 @@ export function makeLuaHost(w: LuaWorld, world: Record<string, string>, force: {
           objects.sendMessage(o, truthy(value) ? 'on' : 'off', truthy(value));
           return;
         }
+        if (key === 'color' && COLOR_STATE.test(o.kind)) {
+          o.state = Number(value) === 1 ? 1 : 0;
+          return;
+        }
+        // OneWayStone: the exported kind names the colour too
+        if (key === 'color' && o.cls === 'oneway') o.kind = value === '0' ? 'st_oneway_black' : value === '1' ? 'st_oneway_white' : 'st_oneway';
         if (value === null) delete o.attrs[key];
         else o.attrs[key] = value;
         return;

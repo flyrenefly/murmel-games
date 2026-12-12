@@ -213,6 +213,7 @@ export class GameSession {
   static async create(file: LevelFile, opts: SessionOptions): Promise<GameSession> {
     const s = new GameSession(file, opts);
     await s.startScript(opts.startLua);
+    s.objects.startTriggers();
     return s;
   }
 
