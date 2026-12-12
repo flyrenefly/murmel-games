@@ -6,7 +6,8 @@ name: Notbetrieb-Wächter
 # Braucht das Geheimnis IONOS_DNS_API_KEY („Präfix.Geheimnis“ aus dem IONOS-Entwicklerportal);
 # ohne Schlüssel wird nur geprüft und bei einem Ausfall gewarnt.
 # Jede Umschaltung, Warnung oder Störung des Wächters meldet ein Issue, das den Betreiber erwähnt
-# (Mail und Push über GitHub). Offene Meldungen gleichen Titels werden nicht doppelt angelegt.
+# (Mail und Push über GitHub). Offene Meldungen gleichen Titels werden nicht doppelt angelegt; die
+# Störungsmeldung schließt der nächste fehlerfreie Lauf, damit eine neue Störung wieder meldet.
 
 on:
   schedule:
@@ -78,3 +79,14 @@ jobs:
               [ -n "$(offen "$t")" ] || gh issue create --title "$t" --body "$(body 'Der Wächter konnte nicht prüfen oder nicht umschalten.')"
               ;;
           esac
+      # Läuft nur nach fehlerfreier Prüfung (ohne always() überspringt GitHub den Schritt nach einem Fehler).
+      - name: Erledigte Störung schließen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LAUF: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -eu
+          t="Notbetrieb-Wächter gestört"
+          for n in $(gh issue list --state open --limit 100 --json number,title --jq ".[] | select(.title == \"$t\") | .number"); do
+            gh issue close "$n" --comment "Der Wächter prüft wieder fehlerfrei. Lauf: $LAUF"
+          done
