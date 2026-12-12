@@ -303,7 +303,11 @@ async function lockRotationOrHint(): Promise<void> {
   showToast(rotationHint(), 5000);
 }
 
+/** A level only for two (Enigma network level) is played in "Zu zweit", not alone: its start card says so. */
+const nurZuZweit = (): boolean => level?.twoPlayersOnly === true && !zz.laeuft();
+
 function startPlaying(): void {
+  if (nurZuZweit()) return showStart();
   sfx.unlock();
   overlay.hidden = true;
   mode = 'play';
@@ -316,6 +320,7 @@ function startPlaying(): void {
 }
 
 async function startTouch(): Promise<void> {
+  if (nurZuZweit()) return showStart();
   sfx.unlock();
   if (steering === 'tilt' && !input.tiltEnabled && !(await input.enableTilt())) {
     showOverlay(t('Neigen nicht möglich'), t('Dieses Gerät oder dieser Browser liefert keine Lagedaten. Mit Wischen geht es trotzdem.'), [
@@ -689,6 +694,17 @@ function showStart(): void {
   const spielen: [string, () => void][] =
     stand && stand.pack === packId ? [[t('Weiterspielen ({zeit})', { zeit: formatTime(stand.steps * PHYSICS_DT) }), () => void weiterspielen()], [t('Neu beginnen'), play]] : [[t('Spielen'), play]];
   if (cloudPaket()) void cloud.liste().then(startNeu());
+  // a level only for two: no solo play, "Zu zweit" first (Enigma: network-only level)
+  if (nurZuZweit()) {
+    showOverlay(`${levelIndex + 1}. ${level.title}`, `${credit}${t('<b>Nur zu zweit:</b> Dieses Level ist für zwei Spieler gebaut, jeder steuert eine Murmel. Öffne mit „Zu zweit“ einen Raum und wähle es unter „Gemeinsam“.')}`, [
+      [t('Zu zweit'), zz.menue],
+      ...(levelIndex + 1 < packList.length ? [[t('Nächstes Level'), async () => { await loadLevel(packId, levelIndex + 1); showStart(); }] as [string, () => void]] : []),
+      [t('Levels'), showLevels],
+      [kontoLabel(), openKonto],
+    ]);
+    ovSprache.hidden = false;
+    return;
+  }
   showOverlay(`${levelIndex + 1}. ${level.title}`, credit + ghostNote + controlsHelp(), [
     ...spielen,
     ...ghostButton,
@@ -1074,7 +1090,7 @@ async function showPack(id: string): Promise<void> {
       const steps = Math.min(best?.steps ?? Infinity, server?.zeit ?? Infinity);
       const right = Number.isFinite(steps) ? `<small>${formatBest(steps)}${server ? ` · ${t('Platz {n}', { n: server.platz })}` : ''}</small>` : '';
       return [
-        listButton(`<span>${i + 1}</span>${escapeHtml(levelTitel(l))}${right}${done ? ` <em aria-label="${t('gelöst')}">✓</em>` : ''}`, id === packId && i === levelIndex, async () => {
+        listButton(`<span>${i + 1}</span>${escapeHtml(levelTitel(l))}${l.twoPlayersOnly ? `<small>${t('nur zu zweit')}</small>` : right}${done ? ` <em aria-label="${t('gelöst')}">✓</em>` : ''}`, id === packId && i === levelIndex, async () => {
           await loadLevel(id, i);
           showStart();
         }),

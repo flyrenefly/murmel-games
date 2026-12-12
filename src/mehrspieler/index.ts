@@ -150,8 +150,8 @@ export function zuZweit(host: SpielHost) {
 
   function rennLevel(): void {
     const s = host.session();
-    host.showOverlay(t('Welches Level?'), s ? t('Aktuell: <b>{titel}</b>', { titel: esc(s.level.title) }) : '', [
-      [t('Dieses Level'), () => ((wahl = { pack: host.packId(), index: host.levelIndex() }), void raumOeffnen())],
+    host.showOverlay(t('Welches Level?'), s && !s.level.twoPlayersOnly ? t('Aktuell: <b>{titel}</b>', { titel: esc(s.level.title) }) : '', [
+      ...(s?.level.twoPlayersOnly ? [] : [[t('Dieses Level'), () => ((wahl = { pack: host.packId(), index: host.levelIndex() }), void raumOeffnen())] as [string, () => void]]),
       [t('Anderes Level'), () => void paketWaehlen()],
       [t('Zurück'), artWaehlen],
     ]);
@@ -172,7 +172,8 @@ export function zuZweit(host: SpielHost) {
     if (!levels) return liste([], t('Das Paket ließ sich nicht laden.'));
     liste(
       levels.flatMap((l, i): [string, () => void][] =>
-        art === 'gemeinsam' && !istKoopLevel(l) ? [] : [[`<span>${i + 1}</span>${esc(l.title)}`, () => gewaehlt({ pack, index: i })]],
+        // a level only for two (twoPlayersOnly) is no race: each racer would play it alone
+        (art === 'gemeinsam' && !istKoopLevel(l)) || (art === 'rennen' && l.twoPlayersOnly) ? [] : [[`<span>${i + 1}</span>${esc(l.title)}`, () => gewaehlt({ pack, index: i })]],
       ),
       t('In diesem Paket gibt es kein Level für zwei Murmeln.'),
     );

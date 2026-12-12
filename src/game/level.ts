@@ -67,6 +67,8 @@ export interface LevelFile {
   lua?: LevelLua;
   /** No black marble: this pearl (at the start) is the main ball, actor index 0. */
   mainPearl?: { k: string; a?: Record<string, string> };
+  /** Enigma network-only level (el:single="false"): listed, but played only "Zu zweit" (gemeinsam). */
+  twoPlayersOnly?: boolean;
 }
 
 export interface LevelLua {
@@ -111,6 +113,8 @@ export interface SignalStone {
 }
 
 export interface Level {
+  /** Enigma network-only level (LevelFile.twoPlayersOnly): played only "Zu zweit" (gemeinsam). */
+  twoPlayersOnly: boolean;
   id: string;
   title: string;
   author: string;
@@ -255,6 +259,7 @@ export function parseLevel(file: LevelFile, random: () => number = Math.random):
     mainPearl: file.mainPearl ?? null,
     world: file.world ?? {},
     lua: file.lua ?? null,
+    twoPlayersOnly: file.twoPlayersOnly === true,
   };
 }
 

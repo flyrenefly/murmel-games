@@ -90,6 +90,9 @@ export default {
   'Noch kein Level dieses Pakets gelöst.': 'No level in this pack solved yet.',
   Nochmal: 'Play again',
   'Nächstes Level': 'Next level',
+  'nur zu zweit': 'two players only',
+  '<b>Nur zu zweit:</b> Dieses Level ist für zwei Spieler gebaut, jeder steuert eine Murmel. Öffne mit „Zu zweit“ einen Raum und wähle es unter „Gemeinsam“.':
+    '<b>Two players only:</b> this level is built for two players, each steering one marble. Open a room with “Two players” and pick it under “Together”.',
   Offen: 'Unsolved',
   'Offline: gespeicherte Fassung des Levels.': 'Offline: saved copy of the level.',
   'Ohne Geist': 'No ghost',

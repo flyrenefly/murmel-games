@@ -249,8 +249,9 @@ export function wettkampf(host: WkHost) {
 
   function levelFrage(): void {
     const s = host.session();
-    host.showOverlay(t('Welches Level?'), s ? t('Aktuell: <b>{titel}</b>', { titel: esc(s.level.title) }) : '', [
-      [t('Dieses Level'), () => void oeffnen({ pack: host.packId(), index: host.levelIndex() })],
+    // a level only for two (twoPlayersOnly) is no race: each racer would play it alone
+    host.showOverlay(t('Welches Level?'), s && !s.level.twoPlayersOnly ? t('Aktuell: <b>{titel}</b>', { titel: esc(s.level.title) }) : '', [
+      ...(s?.level.twoPlayersOnly ? [] : [[t('Dieses Level'), () => void oeffnen({ pack: host.packId(), index: host.levelIndex() })] as [string, () => void]]),
       [t('Anderes Level'), () => host.levelAuswahl((w) => void oeffnen(w), levelFrage)],
       [t('Zurück'), menue],
     ]);
