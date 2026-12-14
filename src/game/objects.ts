@@ -193,6 +193,18 @@ function isItem(o: GameObject): boolean {
   return ITEM_CLASSES.has(o.cls) || (o.cls === 'blocker' && o.blocker?.phase === 'open') || (o.cls === 'blocker' && o.blocker === undefined && o.kind.startsWith('it_'));
 }
 
+/** Stones actors can pass in some way (Stone::is_floating): they do not press a trigger below them. */
+const FLOATING = new Set<ObjectClass>(['door', 'grate', 'oneway', 'passage', 'chameleon', 'disco', 'portal']);
+
+/** Stone::is_floating of a stone object. */
+function floats(o: GameObject): boolean {
+  if (FLOATING.has(o.cls)) return true;
+  if (o.cls === 'knight') return o.state === 4; // KnightStone: its last state
+  if (o.cls === 'volcano') return o.state === 2; // VolcanoStone NEW: still a seed
+  if (o.cls === 'window') return o.breaking !== undefined; // WindowStone: not IDLE
+  return o.kind === 'st_stoneimpulse_hollow';
+}
+
 /** BlockerStone shrinking/growing: 3 frames à 60 ms. */
 const BLOCKER_MS = 3 * 60;
 
@@ -359,6 +371,8 @@ export interface ObjectEnv {
   setFloor(col: number, row: number, kind: string): void;
   /** Plain stone of the map in a cell (null = none; 'st_oxyd' for Oxyd stones). */
   staticStone?(col: number, row: number): string | null;
+  /** The plain stone of a cell is hollow (OBJBIT_HOLLOW): actors pass, it floats. */
+  hollowAt?(col: number, row: number): boolean;
   /** Change the plain stone of a cell (st_swap exchanging places with a wall). */
   setStaticStone?(col: number, row: number, kind: string | null, hollow?: boolean): void;
   /** The plain stone of a cell lets laser light through (Stone::is_transparent: glass, hollow). */
@@ -512,7 +526,7 @@ export type ObjectEvent =
   /** ScissorsStone::actor_hit: the marble's bands snap; if any did, the stone performs its action (col/row). */
   | { type: 'scissors'; marble: number; col: number; row: number }
   /** RubberbandStone::actor_hit: a band from the marble to this stone (scissor: others snap first). */
-  | { type: 'rubberband'; marble: number; col: number; row: number; scissor: boolean; strength?: number; length?: number; threshold?: number; max?: number }
+  | { type: 'rubberband'; marble: number; id: string; col: number; row: number; scissor: boolean; strength?: number; length?: number; threshold?: number; max?: number }
   /** Debris::actor_hit → "_fall": marble i falls. */
   | { type: 'fall'; marble: number }
   /** marble: index of the marble that shatters. */
@@ -853,7 +867,7 @@ export class ObjectWorld {
         return doorFaces(o);
       }
       if (o.cls === 'switch' || o.cls === 'timer' || o.cls === 'quake' || o.cls === 'death' || o.cls === 'boulder' || o.cls === 'swap' || o.cls === 'pull' || o.cls === 'rotator' || o.cls === 'fourswitch' || o.cls === 'chess' || o.cls === 'blur' || o.cls === 'actorimpulse' || o.cls === 'keyswitch' || o.cls === 'laser' || o.cls === 'mirror' || o.cls === 'laserswitch' || o.cls === 'breakstone' || o.cls === 'coinslot' || o.cls === 'thief' || o.cls === 'dispenser' || o.cls === 'lightpassenger' || o.cls === 'turnstile' || o.cls === 'turnstilearm' || o.cls === 'ice' || o.cls === 'shogun' || (o.cls === 'knight' && o.state < 4) || (o.cls === 'blocker' && (o.blocker ? o.blocker.phase === 'solid' || o.blocker.phase === 'growing' : !o.kind.startsWith('it_'))) || (o.cls === 'box' && !o.gone)) return ALL_FACES;
-      if (o.cls === 'oneway') return onewayFaces(o);
+      if (o.cls === 'oneway') return onewayFaces(o, color);
       if (o.cls === 'window' && !o.gone) return windowFaces(o) | PANES;
       // PassageStone::collision_response: only an actor of the stone's colour passes.
       if (o.cls === 'passage') {
@@ -962,8 +976,11 @@ export class ObjectWorld {
       if (o.cls === 'rubberstone') {
         if (by >= 0) {
           const n = (k: string) => (o.attrs[k] !== undefined && o.attrs[k] !== '' ? Number(o.attrs[k]) : undefined);
-          this.events.push({ type: 'rubberband', marble: by, col: o.col, row: o.row, scissor: o.attrs.scissor === undefined || o.attrs.scissor === '' ? true : truthy(o.attrs.scissor), strength: n('strength'), length: n('length'), threshold: n('threshold'), max: n('max') });
+          this.events.push({ type: 'rubberband', marble: by, id: o.id, col: o.col, row: o.row, scissor: o.attrs.scissor === undefined || o.attrs.scissor === '' ? true : truthy(o.attrs.scissor), strength: n('strength'), length: n('length'), threshold: n('threshold'), max: n('max') });
         }
+        // RubberbandStone::on_impulse: only an actor with the magic wand pushes it
+        const face = (Math.abs(nx) === 1 && ny === 0) || (Math.abs(ny) === 1 && nx === 0);
+        if (face && vn < -PUSH_SPEED && this.wields('it_magicwand') && this.push(o, -nx, -ny)) this.propagateWire(o, STEPS.findIndex(([x, y]) => x === -nx && y === -ny));
         return;
       }
       if (o.cls === 'monoflop') {
@@ -1855,7 +1872,7 @@ export class ObjectWorld {
     if (this.inventory.length > 1) this.inventory.push(this.inventory.shift()!);
   }
 
-  /** Whose item a stone hit by another actor looks at: its owner's, null = it has none; undefined: the player's. */
+  /** Whose item a hit stone looks at: that of the hitting actor's owner, null = it has none; undefined: the player's. */
   private wielder: number | null | undefined;
 
   /** player::WieldedItemIs: the first inventory item. */
@@ -1864,7 +1881,7 @@ export class ObjectWorld {
     return (this.wielder === undefined ? this.inventory : this.inventories[this.wielder])?.[0] === kind;
   }
 
-  /** Another actor (no marble) hits the stone in this cell; only one with an owner wields an item. */
+  /** An actor hits the stone in this cell: the item in its owner's hand counts (player::WieldedItemIs); without an owner it wields none. */
   actorHit(col: number, row: number, owner: number | undefined, ...hit: [color: number, nx: number, ny: number, vn: number, vx: number, vy: number, by: number]): void {
     this.wielder = owner ?? null;
     try {
@@ -4062,11 +4079,22 @@ export class ObjectWorld {
     return null;
   }
 
+  /** Trigger::updateIState: a stone that does not float presses the trigger; hollow puzzle stones do, too. */
+  private stonePresses(col: number, row: number): boolean {
+    if (this.env.staticStone?.(col, row) && !this.env.hollowAt?.(col, row)) return true;
+    return this.at(col, row).some((o) => !o.gone && !isItem(o) && !o.kind.startsWith('it_') && !floats(o));
+  }
+
+  /** A plain stone of the map was set or removed (Stone change → Trigger::stone_change). */
+  stoneChanged(col: number, row: number): void {
+    this.updateTriggers(col, row);
+  }
+
   /** Trigger::updateIState: pressed by a marble, another actor or a stone on it. */
   private updateTriggers(col: number, row: number): void {
     this.floodCheck(col, row);
     const pressed =
-      this.marbles.some((m) => m.col === col && m.row === row) || this.others?.some((a) => a.col === col && a.row === row) || this.at(col, row).some((x) => (x.cls === 'box' || x.cls === 'puzzle') && !x.gone);
+      this.marbles.some((m) => m.col === col && m.row === row) || this.others?.some((a) => a.col === col && a.row === row) || this.stonePresses(col, row);
     for (const o of this.at(col, row)) {
       if (o.cls !== 'trigger' || o.state === (pressed ? 1 : 0)) continue;
       o.state = pressed ? 1 : 0;
@@ -4093,14 +4121,26 @@ export class ObjectWorld {
 
   /**
    * Trigger::message "_init": below Enigma compatibility 1.10 the triggers pressed at the start act,
-   * row by row. The export is taken right then: its doors and bridges still show the state their
-   * animation starts from (Door / BridgeFloor::externalState), so the action runs here once more.
+   * row by row. The level data already hold the result (doors and bridges in the state their running
+   * animation ends in); only what the Lua functions remember is missing. So these run once more, and
+   * the doors and bridges they move go back to the exported state.
    */
   startTriggers(): void {
     if (this.compat >= 1.1) return;
     const pressed = this.objects.filter((o) => o.cls === 'trigger' && o.state === 1 && !o.gone && o.col >= 0);
     pressed.sort((a, b) => a.row - b.row || a.col - b.col);
-    for (const o of pressed) this.performAction(o, true);
+    const callbacks = pressed.filter((o) => o.attrs.action === 'callback');
+    if (callbacks.length === 0) return;
+    const settled = this.objects.filter((o) => !o.gone && o.col >= 0 && (o.cls === 'door' || o.cls === 'bridge')).map((o) => ({ o, state: o.state, bridge: o.cls === 'bridge' ? this.bridgeOf(o) : undefined }));
+    for (const o of callbacks) this.performAction(o, true);
+    for (const { o, state, bridge } of settled) {
+      if (o.gone) continue;
+      o.state = state;
+      o.moving = null;
+      if (!bridge) continue;
+      o.bridge = bridge;
+      this.bridgeFloor(o);
+    }
   }
 
   /** Every marble whose centre is in this cell shatters (a stone moved onto it). */
@@ -4220,8 +4260,8 @@ export class ObjectWorld {
       if (o.cls === 'yystone' && !o.gone && o.state === 1) {
         o.pulse ??= this.now;
         if (this.now - o.pulse >= 6 * 140) {
-          // YinyangStone::animcb: idle again with loop, else inactive; the switch unless instant
-          o.state = truthy(o.attrs.loop) ? 0 : 2;
+          // YinyangStone::animcb: idle again with loop (objects.xml: default true), else inactive; the switch unless instant
+          o.state = truthy(o.attrs.loop || 'true') ? 0 : 2;
           if (!yinyangInstant(o)) this.yinyangSwitch(o);
         }
       }
@@ -4868,11 +4908,12 @@ function onewayDir(kind: string, a: Record<string, string>): number {
 }
 
 /**
- * OneWayStone::collision_response: the black marble passes a plain or black stone
- * against the arrow only from outside the arrow side; a white one-way stone blocks it.
+ * OneWayStone::collision_response: only from outside the arrow side; a black or white stone lets
+ * only actors of its colour pass.
  */
-function onewayFaces(o: GameObject): number {
-  return o.attrs.color === '1' || o.kind.includes('_white') ? ALL_FACES : DIR_FACE[o.state & 3];
+function onewayFaces(o: GameObject, color: number): number {
+  const own = o.attrs.color || (o.kind.includes('_white') ? '1' : o.kind.includes('_black') ? '0' : '');
+  return own !== '' && Number(own) !== color ? ALL_FACES : DIR_FACE[o.state & 3];
 }
 
 /**
@@ -4949,6 +4990,9 @@ function initialState(kind: string, a: Record<string, string>): number {
   if (MIRROR_KIND.test(kind)) {
     const v = Number(a.orientation);
     if (a.orientation !== undefined && a.orientation !== '' && v >= 0 && v <= 3) return v;
+    // the export: orientation is the state itself (MirrorStone::getAttr), the kind has no letter
+    const st = Number(a.$state);
+    if (a.$state !== undefined && a.$state !== '' && st >= 0 && st <= 3) return st;
     return DIR_LETTER[MIRROR_KIND.exec(kind)?.[2] ?? 'n'];
   }
   // BlurStone: 0 straight, 1 cross, 2 magic

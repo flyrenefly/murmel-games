@@ -65,7 +65,7 @@ export interface LevelFile {
   world?: Record<string, string>;
   /** Lua callbacks of the level (src/lua). */
   lua?: LevelLua;
-  /** No black marble: this pearl (at the start) is the main ball, actor index 0. */
+  /** This pearl, white or glass marble (at the start) is the main ball, actor index 0; a black one only with its own controllers. */
   mainPearl?: { k: string; a?: Record<string, string> };
   /** Enigma network-only level (el:single="false"): listed, but played only "Zu zweit" (gemeinsam). */
   twoPlayersOnly?: boolean;

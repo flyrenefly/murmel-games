@@ -104,6 +104,10 @@ export interface Marble extends Body {
   follow?: boolean;
   /** No owner (owner=DEFAULT, controllers=CTRL_NONE): never steered, never the swapped-to marble. */
   ownerless?: boolean;
+  /** Actor attribute controllers, where the level differs from the rules above: bit 1 = steered while player 1 plays, bit 2 = player 2 (0 = never, 3 = always). */
+  controllers?: number;
+  /** Actor attribute owner, where it differs from the colour's player (0 YIN, 1 YANG): whose inventory it uses, and the yin-yang leads to it. */
+  owner?: number;
   /** ac_marble_glass (color 2, mass 0.5): never sinks, ignores lasers, shatters on hard hits. */
   glass?: boolean;
   /** "essential" actor: its final death restarts the level. */
@@ -116,6 +120,11 @@ export interface Marble extends Body {
 export const PEARL_RADIUS = 13 / 64;
 const PEARL_MASS = 0.7;
 const isPearl = (k: string): boolean => /^ac_pearl(_white|_black)?$/.test(k);
+/** Actor attributes owner and controllers (only written where they differ from Murmel's rules). */
+function steering(m: Marble, a?: Record<string, string>): void {
+  if (a?.controllers !== undefined) m.controllers = Number(a.controllers);
+  if (a?.owner !== undefined) m.owner = Number(a.owner);
+}
 /** Marble traits (Balls.cc): the glass marble weighs 0.5. */
 const GLASS_MASS = 0.5;
 /**
@@ -258,12 +267,13 @@ export class PhysicsWorld {
     this.marbles = [
       glass
         ? glass // the glass marble is the main ball (owner YIN, controllers 1)
-        : mp?.k === 'ac_marble_white'
-        ? makeMarble(1, level.start.x, level.start.y) // a single white marble is the main ball
+        : mp?.k === 'ac_marble_white' || mp?.k === 'ac_marble_black'
+        ? makeMarble(mp.k === 'ac_marble_white' ? 1 : 0, level.start.x, level.start.y) // a white main ball, or a black one with its own controllers
         : mp
         ? makeMarble(mp.k === 'ac_pearl_black' || mp.a?.color === '0' ? 0 : 1, level.start.x, level.start.y, true, { x: Number(mp.a?.velocity_x) || 0, y: Number(mp.a?.velocity_y) || 0 })
         : makeMarble(0, level.start.x, level.start.y),
     ];
+    steering(this.marbles[0], mp?.a);
     // White marbles (several only as passive balls, without network play)
     const whites = new Map<ActorDef, Marble>();
     for (const white of level.actors ?? []) {
@@ -272,7 +282,8 @@ export class PhysicsWorld {
       w.passive = white.a?.passive === 'true';
       w.ownerless = white.a?.ownerless === 'true';
       // further steered marbles of a colour move with the current one of that colour (controllers 1 / 2)
-      w.follow = !w.passive && (white.k === 'ac_marble_black' || this.marbles.some((o) => o.color === 1 && !o.pearl && !o.passive));
+      steering(w, white.a);
+      w.follow = !w.passive && w.controllers === undefined && w.owner === undefined && (white.k === 'ac_marble_black' || this.marbles.some((o) => o.color === 1 && !o.pearl && !o.passive));
       w.essential = white.a?.essential === '1';
       this.marbles.push(w);
       whites.set(white, w);
@@ -283,6 +294,7 @@ export class PhysicsWorld {
       if (!isPearl(a.k)) continue;
       const color = a.k === 'ac_pearl_black' || a.a?.color === '0' ? 0 : 1;
       const p = makeMarble(color, a.x, a.y, true, { x: Number(a.a?.velocity_x) || 0, y: Number(a.a?.velocity_y) || 0 });
+      steering(p, a.a);
       this.marbles.push(p);
       pearls.set(a, p);
     }
@@ -473,9 +485,12 @@ export class PhysicsWorld {
       // pearls have controllers = 3 and always do.
       const cur = this.marbles[this.cur];
       // Zu zweit: every steered marble feels the force of its own player at the same time.
-      const two = this.coop && m.color === 1 && !m.pearl;
+      const two = this.coop && (m.controllers !== undefined ? m.controllers === 2 : m.color === 1 && !m.pearl);
       // (a pearl Lua made with controllers = CTRL_NONE is passive: no mouse – The Inferno)
-      const k = (this.coop ? (m.passive || m.ownerless ? 0 : adhesion) : i === this.cur || (m.pearl && !m.passive) || (m.follow && cur && cur.color === m.color) ? adhesion : 0) * (m.adhesion ?? 1);
+      const steered = m.controllers !== undefined
+        ? (m.controllers & (this.coop ? 3 : 1 << this.playerOf(this.cur))) !== 0
+        : this.coop ? !m.passive && !m.ownerless : i === this.cur || (m.pearl && !m.passive) || (m.follow && cur && cur.color === m.color);
+      const k = (steered ? adhesion : 0) * (m.adhesion ?? 1);
       const [ffx, ffy] = this.floorForce(m.pos);
       let ux = two ? this.axisForce2.x + mx2 : this.axisForce.x + mx;
       let uy = two ? this.axisForce2.y + my2 : this.axisForce.y + my;
@@ -488,8 +503,9 @@ export class PhysicsWorld {
       const { friction, adhesion } = this.floorProps(e.pos);
       const [ffx, ffy] = this.floorForce(e.pos);
       if (e.kind === 'killer') {
-        // Steered like the marble (controllers = 3), with the killer's mouse force factor.
-        add(e, (this.axisForce.x + mx) * adhesion * e.mouseFactor + ffx, (this.axisForce.y + my) * adhesion * e.mouseFactor + ffy, friction);
+        // Steered like the marble (controllers = 3 unless the level says otherwise), with the killer's mouse force factor.
+        const k = (e.controllers & (this.coop ? 3 : 1 << this.playerOf(this.cur))) !== 0 ? adhesion * e.mouseFactor : 0;
+        add(e, (this.axisForce.x + mx) * k + ffx, (this.axisForce.y + my) * k + ffy, friction);
       } else if (e.kind === 'horse') {
         const [hx, hy] = e.horseForce();
         add(e, hx + ffx, hy + ffy, friction);
@@ -778,17 +794,27 @@ export class PhysicsWorld {
     return this.cur;
   }
 
-  /** Yin-yang: steer the other marble (player::SwapPlayers). */
-  /** Marbles one can switch between with the yin-yang (not the pearls). */
+  /** The player marble i belongs to: 0 = YIN, 1 = YANG (by default the white marble). */
+  playerOf(i: number): number {
+    const m = this.marbles[i];
+    return m?.owner ?? (m && m.color === 1 && !m.pearl ? 1 : 0);
+  }
+
+  /** Marbles the yin-yang can lead to: not those that only roll along, and pearls only as a player's main ball. */
+  private swappable(m: Marble): boolean {
+    return !m.follow && !m.ownerless && m.controllers !== 0 && (!m.pearl || m.owner !== undefined);
+  }
+
+  /** Marbles one can switch between with the yin-yang the game hands out. */
   get steerable(): number {
-    return this.marbles.filter((m) => !m.pearl && !m.passive && !m.follow).length;
+    return this.marbles.filter((m) => this.swappable(m) && !m.passive).length;
   }
 
   /** player::SwapPlayers: to the other marble (also a passive one, through a yin-yang item). */
   swap(): boolean {
-    if (this.marbles.filter((m) => !m.pearl && !m.follow && !m.ownerless).length < 2) return false;
+    if (this.marbles.filter((m) => this.swappable(m)).length < 2) return false;
     do this.cur = (this.cur + 1) % this.marbles.length;
-    while (this.marbles[this.cur].pearl || this.marbles[this.cur].follow || this.marbles[this.cur].ownerless);
+    while (!this.swappable(this.marbles[this.cur]));
     this.mouse.x = this.mouse.y = 0;
     this.mouseTime = 0;
     return true;
