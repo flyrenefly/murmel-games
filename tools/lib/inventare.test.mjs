@@ -18,6 +18,10 @@ test('Startinventar: Gegenstände je Spieler in Enigmas Reihenfolge (vorderster 
   ]);
 });
 
+test('Startinventar: das Yin-Yang eines Levels ohne Netzspiel bleibt (Step gently!, No way out?)', () => {
+  assert.deepEqual(startInventory({ inventories: [[yy, life], [wand, yy]] }, true), [{ owner: 0, o: yy }, { owner: 1, o: wand }, { owner: 1, o: yy }]);
+});
+
 test('Startinventar: Extraleben und Yin-Yang verteilt Murmel selbst; alter Export ohne Inventare', () => {
   assert.deepEqual(startInventory({ inventories: [[yy, life, life], [yy, null]] }), []);
   assert.deepEqual(startInventory({}), []);

@@ -153,6 +153,7 @@ export class GameSession {
         }
       },
       staticStone: (c, r) => cellAt(lv, c, r)?.stone ?? null,
+      hollowAt: (c, r) => cellAt(lv, c, r)?.hollow === true,
       floorAttr: (c, r, key) => cellAt(lv, c, r)?.fire?.[key],
       floodSources: () => lv.cells.flatMap((cell, i) => (cell.fire?.flooding === 'true' ? [[i % lv.width, Math.floor(i / lv.width)] as [number, number]] : [])),
       // Stone::is_transparent: hollow stones and glass except dark glass and beads
@@ -314,8 +315,7 @@ export class GameSession {
 
   /** Owner of a marble: the white marble belongs to player 2 (YANG), pearls to player 1. */
   ownerOf(i: number): number {
-    const m = this.physics?.marbles[i];
-    return m && m.color === 1 && !m.pearl ? 1 : 0;
+    return this.physics?.playerOf(i) ?? 0;
   }
 
   /** Progress of the vortex animation of marble i (0..1), -1 = not in a vortex. */
@@ -475,8 +475,9 @@ export class GameSession {
       // Switches sound metallic (Switch::collision_sound), doors like stone.
       if (objects.objects.some((o) => (o.cls === 'switch' || o.cls === 'laserswitch' || o.cls === 'coinslot' || o.cls === 'keyswitch') && o.col === c.col && o.row === c.row)) this.ui.sound('metal', c.speed);
       else this.ui.sound('stone', c.speed);
-      if (c.by >= 0) objects.hit(c.col, c.row, c.color, c.nx, c.ny, c.vn, c.vx, c.vy, c.by);
-      else objects.actorHit(c.col, c.row, c.owner, c.color, c.nx, c.ny, c.vn, c.vx, c.vy, c.by);
+      // player::WieldedItemIs(actor): the item in the hand of the marble's own player, steered or not
+      const owner = c.by < 0 ? c.owner : this.physics.marbles[c.by].ownerless ? undefined : this.ownerOf(c.by);
+      objects.actorHit(c.col, c.row, owner, c.color, c.nx, c.ny, c.vn, c.vx, c.vy, c.by);
       return;
     }
     this.ui.sound('stone', c.speed); // Enigma: every stone hit makes the stone sound
@@ -605,9 +606,11 @@ export class GameSession {
         if (physics.cutRubbers(e.marble)) this.objects.scissorsCut(e.col, e.row);
       } else if (e.type === 'rubberband') {
         // RubberbandStone::actor_hit: unless already connected to this stone
-        if (!physics.hasRubberTo(e.marble, e.col + 0.5, e.row + 0.5)) {
+        // (the same hit may have pushed the stone: its centre now; the band follows it)
+        const at = this.objects.anchorAt(e.id) ?? { x: e.col + 0.5, y: e.row + 0.5 };
+        if (!physics.hasRubberTo(e.marble, at.x, at.y)) {
           if (e.scissor) physics.cutRubbers(e.marble);
-          physics.addRubber(e.marble, e.col + 0.5, e.row + 0.5, { strength: e.strength, length: e.length, threshold: e.threshold, max: e.max });
+          physics.addRubber(e.marble, at.x, at.y, { strength: e.strength, length: e.length, threshold: e.threshold, max: e.max }, () => this.objects.anchorAt(e.id));
         }
       } else if (e.type === 'charge') {
         const m = physics.marbles[e.marble];

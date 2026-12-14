@@ -439,6 +439,7 @@ export function makeLuaHost(w: LuaWorld, world: Record<string, string>, force: {
       const { l, x, y } = parse(ref);
       if (l === 'st') {
         removeStone(x, y);
+        objects.stoneChanged(x, y);
         w.redraw();
       }
     },
@@ -494,6 +495,7 @@ export function makeLuaHost(w: LuaWorld, world: Record<string, string>, force: {
           physics.setSolid(x, y, !hollow);
           attrs.set(`c:st:${x}:${y}`, decl);
         }
+        objects.stoneChanged(x, y); // Trigger::stone_change
       } else if (kind.startsWith('it_')) {
         const it = objects.itemAt(x, y);
         if (it) objects.remove(it);

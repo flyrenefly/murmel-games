@@ -26,6 +26,8 @@ Lösungen nachgespielt**. Das geschieht
   SERVER.md 8.1 (30–60 min).
 - **Lösungen:** Ein einfacher Autopilot (`tools/autosolve.mjs`, nur Tastenkraft, Weg über freie Felder
   zu den Oxyd-Paaren) löst 29 Levels (26 Enigma, 3 eigene); alles andere braucht Läufe von Menschen.
+  Seit Dezember 2026 sind es 28: „Walk the line“ ist mit richtig stehenden Spiegeln wieder offen,
+  „Security Guards“ (Türen am Start offen) hat ein Bot neu gelöst (`source: bot`).
 
 ## Bausteine
 

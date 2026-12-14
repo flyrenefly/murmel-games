@@ -14,6 +14,7 @@ import { appendFileSync, copyFileSync, existsSync, mkdirSync, readdirSync, readF
 import { join } from 'node:path';
 import { levelTexts } from './lib/enigma-texte.mjs';
 import { startInventory } from './lib/inventare.mjs';
+import { keepsYinYang, mainBall, steering } from './lib/steuerung.mjs';
 import { allTileKinds, api1Kind, bodies, api1VariableKinds, callbacksBuild, levelLibs, libFunctions, luaCode, luaFunctions, luaInit, luaProblems, pruneCharBranches, RUNTIME_WORLD, runtimeKinds, SINK_WORLD } from './lua-check.mjs';
 
 const [exportDir, enigmaData] = process.argv.slice(2);
@@ -626,6 +627,9 @@ function convertLevel(pack, meta, xml, exp, lua) {
   // listed, but played in Murmel's "Zu zweit" (user decision 11.12.2026).
   const twoPlayersOnly = /el:single="false"/.test(xml);
   const w = exp.world;
+  // Doors and bridges moving when the world was exported (opened by the init or a pressed trigger):
+  // $state is where the animation starts, $settled (enigma-web 5598408f) where it ends.
+  for (const { o } of allCells(w)) if (o.$settled !== undefined && o.$settled !== '') o.$state = o.$settled;
   // wo["SlopeStrength"] (WorldProxy → server::SlopeForce, default 25) from the level's init.
   // (API 1 enigma.SlopeForce = … changes nothing in Enigma 1.x: no code reads it back.)
   const slopeForce = lua?.world?.SlopeStrength !== undefined ? Number(lua.world.SlopeStrength) : 25;
@@ -672,7 +676,8 @@ function convertLevel(pack, meta, xml, exp, lua) {
   // for levels that also allow network play (player::LevelLoaded with TwoPlayerGame).
   const whites = actors.filter((k) => k === 'ac_marble_white').length;
   // Without network play there is no yin-yang: white marbles (controllers 2) are passive balls.
-  const passiveWhite = whites >= 1 && !/el:network="true"/.test(xml);
+  const network = /el:network="true"/.test(xml);
+  const passiveWhite = whites >= 1 && !network;
   // With network play several white marbles are steered together (like further black ones); a marble
   // without owner (owner=DEFAULT, controllers=CTRL_NONE) belongs to no player and is never steered.
   // Rubber bands need the export with their values (enigma-web level-export since 11.11. evening).
@@ -1129,8 +1134,9 @@ function convertLevel(pack, meta, xml, exp, lua) {
   }
   if (blockers.size) return null;
   for (const i of imgs) usedImages.add(i);
-  const a = w.actors.find((x) => x.o.k === 'ac_marble_black') ?? w.actors.find((x) => /^ac_pearl/.test(x.o.k)) ?? w.actors.find((x) => x.o.k === 'ac_marble_glass') ?? w.actors.find((x) => x.o.k === 'ac_marble_white');
-  const mainPearl = a.o.k === 'ac_marble_black' ? null : { k: a.o.k, a: Object.fromEntries(Object.entries(a.o).filter(([k, v]) => ACTOR_ATTR.test(k) && keepValue(k, v))) };
+  const a = mainBall(w.actors);
+  const steer = steering(w.actors, a, { network, inventories: w.inventories });
+  const mainPearl = a.o.k === 'ac_marble_black' && !steer.has(a) ? null : { k: a.o.k, a: { ...Object.fromEntries(Object.entries(a.o).filter(([k, v]) => ACTOR_ATTR.test(k) && keepValue(k, v))), ...steer.get(a) } };
   if (mainPearl) actorImages(a.o.k, mainPearl.a.color).forEach((i) => usedImages.add(i));
   const others = w.actors.filter((x) => x !== a).map((x) => {
     // a horse keeps its action (Lua callback at a reached target)
@@ -1140,6 +1146,7 @@ function convertLevel(pack, meta, xml, exp, lua) {
       attrs.passive = 'true';
       attrs.ownerless = 'true';
     }
+    Object.assign(attrs, steer.get(x));
     actorImages(x.o.k, attrs.color).forEach((i) => usedImages.add(i));
     return { k: x.o.k, x: Math.round(x.x * 1000) / 1000, y: Math.round(x.y * 1000) / 1000, ...(Object.keys(attrs).length ? { a: attrs } : {}) };
   });
@@ -1164,7 +1171,7 @@ function convertLevel(pack, meta, xml, exp, lua) {
       const st = [...allCells(w)].find((c) => c.o.k.startsWith('st_') && ('#' + c.o.$id === rb.anchor2 || c.o.name === rb.anchor2));
       // Bands to stones that move (boxes, boulders …) follow the stone object (its $id) each step.
       if (st) b = [st.x + 0.5, st.y + 0.5];
-      if (st && /^st_(box|puzzle|stoneimpulse|brownie|boulder|rotator|swap|pull|turnstile)/.test(st.o.k)) anchorStone = st.o.$id;
+      if (st && /^st_(box|puzzle|stoneimpulse|brownie|boulder|rotator|swap|pull|turnstile|rubberband)/.test(st.o.k)) anchorStone = st.o.$id;
     }
     if (i1 === undefined || b === undefined) {
       reject('Gummiband an bewegtem oder unbekanntem Anker');
@@ -1182,7 +1189,7 @@ function convertLevel(pack, meta, xml, exp, lua) {
   // here it is an object at x -1, y = its player, and the session puts it into that player's inventory.
   // An item Murmel does not have stays out and the level stays (the Opal Dance Unknowns share one
   // export whose remote control it_remote would otherwise drop all twelve).
-  for (const { owner, o } of startInventory(w)) {
+  for (const { owner, o } of startInventory(w, keepsYinYang(w.actors, network))) {
     const im = objectImages(o.k);
     if (!im) continue;
     objs.push(objectDef(-1, owner, o));

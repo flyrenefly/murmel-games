@@ -293,6 +293,17 @@ Stufe 1 deckt die häufigsten Mechanik-Bausteine ab, Vorlage ist der Enigma-Quel
   fehlt. Sie hat eigene zwei Extraleben (Spieler 2); ohne Leben bleibt sie liegen, außer
   sie ist `essential` – dann beginnt das Level neu. Mehrere weiße Murmeln (ohne Netzwerkspiel)
   sind ebenso alle passiv; mit Netzwerkspiel werden sie weiter abgelehnt.
+- **Steuerung und Besitzer** (`controllers`, `owner`; `tools/lib/steuerung.mjs`): Der Import schreibt
+  beides nur, wo es von den Regeln oben abweicht. `controllers` ist eine Bitmaske: 1 = rollt, wenn
+  Spieler 1 am Zug ist, 2 = Spieler 2, 3 = immer, 0 = nie (Perlen und Killer, die nicht mitrollen:
+  Step gently!). Hauptkugel ist eine, die Spieler 1 steuert (- Snow White -: die weiße Murmel, nicht
+  die Perle). Hat Spieler 2 nur Perlen (More Gaps I), wechselt das Yin-Yang zu dessen erster Perle.
+- **Yin-Yang ohne Netzspiel:** Liegt es im Export in einem Startinventar (Step gently!, Cross Mail),
+  bleibt es dort; sonst gibt es nur in Levels mit `el:network` eines von Murmel.
+- **Auslöser unter Steinen** (`Trigger::updateIState`): Jeder Stein drückt, der nicht schwebt
+  (`Stone::is_floating`: Türen, Gitter, Einbahn- und Durchlasssteine, hohle Steine).
+- **Gegenstand in der Hand** (`player::WieldedItemIs`): Es zählt der des Spielers, dessen Murmel den Stein
+  trifft, nicht der der gesteuerten. Den Gummibandstein schiebt nur der Zauberstab; das Band geht mit.
 - **Rotoren `attacknearest` / `prefercurrent`** (`RotorBase::think`): nur die nächste Kugel
   jagen; alle 0,8–1,6 s mit Wahrscheinlichkeit `prefercurrent` nur die gesteuerte Murmel.
   (Wurde vorher vom Importer weggelassen; außer Persecution Mania nutzt kein Level es.)
@@ -552,8 +563,10 @@ Stufe 1 deckt die häufigsten Mechanik-Bausteine ab, Vorlage ist der Enigma-Quel
   Laser → toggle, trigger am Oxyd → open). Aktion `ignite` zündet brennbare Böden, Dynamit, Bomben, Risse. Aktionen `turn` und
   `turnback` gehen an Spiegel (mit `counterclock`), Laser, Felsbrocken und Drehkreuze.
   Auslöser, die schon beim Start gedrückt sind, führen unter 1.10 ihre Aktion aus (`Trigger::message`
-  „_init“, zeilenweise; `ObjectWorld.startTriggers`). Der Export entsteht genau dann: Türen und
-  Brücken stehen darin noch im Ausgangszustand ihrer Bewegung, Lua-Variablen fehlen. Betrifft
+  „_init“, zeilenweise). Der Export entsteht genau dann. Türen und Brücken in Bewegung stehen dort
+  mit Ausgangszustand (`$state`) und Endzustand (`$settled`, enigma-web 5598408f); der Import nimmt
+  den Endzustand, auch für Türen, die ein Lua-Init öffnet. `ObjectWorld.startTriggers` holt nur die
+  Lua-Aufrufe nach (Variablen) und lässt Türen und Brücken, wie sie sind. Betrifft
   Khun Phan, Map It Out, Cannonball, No way out?, Step gently!, Quadropolis und Parish Fair.
 - **Attribute in Lua:** `color` ist bei Durchlass- und Schachsteinen der Zustand (lesen und setzen,
   Involution). Attribute laufen als Text; `ti[9]` findet deshalb auch die Kachel `ti["9"]` (Cross Mail).

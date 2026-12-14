@@ -28,7 +28,8 @@ const named = (s: GameSession, name: string) => s.objects.objects.find((o) => o.
 
 /**
  * Trigger::message "_init": below Enigma compatibility 1.10 a trigger pressed at the start acts. The
- * export is taken right then: doors and bridges show the state their running animation starts from.
+ * level data hold the result (the state the doors' and bridges' animation ends in, $settled of the
+ * export); only the Lua functions run once more, for what they remember.
  */
 describe('triggers pressed at the start', () => {
   const pressed = { x: 4, y: 2, k: 'it_trigger', a: { target: 'b', action: 'openclose', $state: '1' } };
@@ -36,9 +37,13 @@ describe('triggers pressed at the start', () => {
   const bridge = { x: 6, y: 2, k: 'fl_bridge', a: { name: 'b', $state: '1' } };
   const door = { x: 6, y: 3, k: 'st_door_a', a: { name: 'b', $state: '0' } };
 
-  it('an old level closes the bridge and opens the door of a pressed trigger (Khun Phan, Parish Fair)', async () => {
-    expect(named(await run(level({ compat: 0.92, objects: [pressed, box, bridge] }), 800), 'b').state).toBe(0);
-    expect(named(await run(level({ compat: 0.92, objects: [pressed, box, door] }), 800), 'b').state).toBe(1);
+  it('the pressed trigger has acted already: bridge and door keep the state of the level data (Khun Phan, Parish Fair)', async () => {
+    for (const $state of ['0', '1']) {
+      for (const o of [bridge, door]) {
+        const s = await run(level({ compat: 0.92, objects: [pressed, box, { ...o, a: { ...o.a, $state } }] }), 800);
+        expect([o.k, named(s, 'b').state]).toEqual([o.k, Number($state)]);
+      }
+    }
   });
 
   it('nothing happens from 1.10 on, nor with a trigger that nobody presses', async () => {
@@ -48,7 +53,7 @@ describe('triggers pressed at the start', () => {
     expect(named(await run(level({ compat: 0.92, objects: [free, bridge] }), 800), 'b').state).toBe(1);
   });
 
-  it('an old level calls the Lua function, row by row (No way out?: init sets the variables)', async () => {
+  it('an old level calls the Lua function, row by row, without moving its doors (No way out?: init sets the variables)', async () => {
     const s = await run(
       level({
         compat: 0.92,
@@ -60,13 +65,17 @@ describe('triggers pressed at the start', () => {
           door,
         ],
         lua: {
-          code: 'function first() light = 1 end\nfunction second() if light + 1 == 2 then SendMessage("b", "open") end end',
+          code: 'function first() light = 1 end\nfunction second() light = light + 1; SendMessage("b", "open") end\nfunction later() if light == 2 then SendMessage("b", "open") end end',
           kinds: {},
           named: [],
         },
       }),
       800,
     );
+    expect(named(s, 'b').state).toBe(0);
+    s.lua!.callback('later', true, '');
+    for (let i = 0; i < 800; i++) s.step(NO);
+    expect(s.lua?.lastError ?? '').toBe('');
     expect(named(s, 'b').state).toBe(1);
   });
 });
