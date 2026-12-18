@@ -172,6 +172,26 @@ describe('PhysicsWorld (Enigma model)', () => {
     expect(w.position.y).toBeCloseTo(1 + MARBLE_RADIUS, 3);
   });
 
+  it('Enigma stone contact (MurmelStoneContact) bounces without pushing the marble out of the stone', () => {
+    const hit = (enigma: boolean) => {
+      const w = new PhysicsWorld(level);
+      w.enigmaStoneContact = enigma;
+      w.respawn(4.5, 1 + MARBLE_RADIUS + 0.05);
+      w.setVelocity(0, -60);
+      let y = Infinity;
+      for (let i = 0; i < 40; i++) {
+        w.step(() => {});
+        y = Math.min(y, w.position.y);
+      }
+      return { y, vy: w.velocity.y };
+    };
+    const murmel = hit(false);
+    const enigma = hit(true);
+    expect(murmel.y).toBeCloseTo(1 + MARBLE_RADIUS, 6);
+    expect(enigma.y).toBeLessThan(1 + MARBLE_RADIUS - 0.05);
+    expect(enigma.vy).toBeGreaterThan(40); // bounced back (friction slows it a little)
+  });
+
   it('does not tunnel through a wall at maximum speed', () => {
     const w = new PhysicsWorld(level);
     w.setVelocity(0, 70);

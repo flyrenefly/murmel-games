@@ -29,6 +29,9 @@ const GFX_SETS = ['gfx32', 'gfx32-retro'];
 // Packs that recreate the original Dongleware levels, or are not meant for play.
 const EXCLUDED_PACKS = /^(enigma_oxyd|enigma_oxydextra|enigma_oxydmagnum|enigma_peroxyd|enigma_esprit|enigma_experimental|enigma_demolevels|tutorial_old|lib)$/;
 
+// Levels that need Enigma's stone contact without position correction (world MurmelStoneContact).
+const ENIGMA_STONE_CONTACT = new Set(['erich02']);
+
 // What the Murmel engine can do so far.
 const STONES = new Set([
   'st_granite', 'st_darkgray', 'st_purplemarble', 'st_tigris', 'st_purplegray', 'st_greengray',
@@ -827,6 +830,8 @@ function convertLevel(pack, meta, xml, exp, lua) {
         const base = STONE_BASE.exec(st.k)?.[1] ?? st.k;
         if (!objectImages(st.k) && objectImages(`${base}_movable`)) st.k = `${base}_movable`;
       }
+      // transparent=true on mirrors sets OBJBIT_PANE only (export $transparent since enigma-web 668bd34c)
+      if (st && st.$transparent === 'true' && (st.transparent === undefined || st.transparent === '')) st.transparent = 'true';
       if (st) {
         const ox = OXYD.exec(st.k);
         if (ox) {
@@ -1057,6 +1062,9 @@ function convertLevel(pack, meta, xml, exp, lua) {
       }
     }
   }
+  // Enigma's stone contact only changes the velocity (World::handle_stone_contact); Murmel pushes the marble
+  // out. Walk the line needs the original: the marble passes a box only 0.007 inside it, beside a laser beam.
+  if (ENIGMA_STONE_CONTACT.has(exp.id)) world.MurmelStoneContact = 'enigma';
   const kinds = {};
   if (needsLua) {
     if (lua.error) reject('Lua-Init');
