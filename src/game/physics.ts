@@ -382,6 +382,13 @@ export class PhysicsWorld {
 
   /** wo["FrictionStrength"] (server::FrictionFactor); negative values accelerate. */
   frictionFactor = 1;
+  /**
+   * Enigma's stone contact (World::handle_stone_contact) only changes the velocity; Murmel also pushes the
+   * marble out of the stone. Levels that need the original rule set the world value MurmelStoneContact
+   * to "enigma" (Walk the line: beside a box at the edge of a laser beam). Off elsewhere, so recorded
+   * solutions keep replaying.
+   */
+  enigmaStoneContact = false;
   /** server::ElectricForce (wo["ElectricForce"], default 15). */
   electricForce = 15;
   /** Level time in seconds (server::LevelTime) for the drunken mouse force. */
@@ -754,8 +761,10 @@ export class PhysicsWorld {
       nx /= dist;
       ny /= dist;
     }
-    pos.x += nx * (r - dist);
-    pos.y += ny * (r - dist);
+    if (!this.enigmaStoneContact) {
+      pos.x += nx * (r - dist);
+      pos.y += ny * (r - dist);
+    }
     b.normals.push(nx, ny);
     const vn = vel.x * nx + vel.y * ny;
     const key = row * this.width + col;

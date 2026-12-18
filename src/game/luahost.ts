@@ -81,6 +81,7 @@ export function applyWorld(physics: PhysicsWorld, world: Record<string, string>,
   physics.frictionFactor = world.FrictionStrength !== undefined && Number.isFinite(f) ? f : 1;
   const e = Number(world.ElectricStrength);
   physics.electricForce = world.ElectricStrength !== undefined && Number.isFinite(e) ? e : 15;
+  physics.enigmaStoneContact = world.MurmelStoneContact === 'enigma';
   // WorldProxy "SwampSinkTime"/"WaterSinkTime" t: sink speed 7 / t, 0 → 10000 (at once); set by the
   // level's init (imported into the level's world) or during play (The Inferno)
   const sink = (v: string | undefined, def: number): number => {
