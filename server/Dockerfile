@@ -1,5 +1,5 @@
 # Murmel-API: Node 24 führt TypeScript direkt aus (Type-Stripping), kein Build-Schritt.
-FROM node:24-alpine
+FROM node:24.24.0-alpine
 WORKDIR /app
 ENV NODE_ENV=production
 COPY package.json package-lock.json ./

@@ -114,7 +114,7 @@ services:
   # Rückweg: docker compose stop turn; ufw-Regeln „turn“ löschen (docs/SERVER.md).
   turn:
     logging: *logging
-    image: coturn/coturn:4.7-alpine
+    image: coturn/coturn:4.19.2-alpine
     restart: unless-stopped
     network_mode: host
     environment:
