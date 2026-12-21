@@ -323,3 +323,9 @@ test('allTileKinds: Kacheln, die eine Schleife nach ihrer Art benennt (Pipes and
   assert.deepEqual(allTileKinds(code).sort(), ['it_pipe_ne', 'it_pipe_ns']);
   assert.deepEqual(allTileKinds(code.replace('ti[entry] = {entry}', 'x = entry')), []);
 });
+
+test('Laufzeitarten: eingerückte Funktion mit end am Zeilenanfang (Cosmic Pearls)', async () => {
+  const { runtimeKinds } = await import('./lua-check.mjs');
+  const code = 'ti[" "] = {"fl_space", "floor#"}\n  function ice ()\n     if wo["IsDifficult"] then\n      wo[no["floor#*"]] = {"fl_ice", "ice#"}\n     end\nend\n  function space ()\n      wo[no["ice#*"]] = {"fl_space", "floor#"}\nend\n';
+  assert.deepEqual(runtimeKinds(code).sort(), ['fl_ice', 'fl_space']);
+});
