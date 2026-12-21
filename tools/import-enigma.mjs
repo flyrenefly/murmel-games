@@ -257,6 +257,9 @@ function resolveTarget(token, objs) {
 
 const licenceOk = (l) => /GPL|GPJ|Donated to Enigma|public domain/i.test(l);
 
+/** <el:license el:type="…">; levels with wrapped XML break the line between the two (gorg, sadie). */
+const LICENCE = /<el:license\s+el:type="([^"]*)"/;
+
 function attr(xml, re) {
   return re.exec(xml)?.[1] ?? '';
 }
@@ -415,7 +418,7 @@ async function analyzeLua(xml, exp, initSteps, initNames = false, key = '') {
         seen.add(path);
         const file = join(levelsDir, `${path}.xml`);
         const lib = existsSync(file) ? readFileSync(file, 'utf8') : '';
-        if (!lib || !licenceOk(attr(lib, /<el:license el:type="([^"]*)"/))) missing ??= path;
+        if (!lib || !licenceOk(attr(lib, LICENCE))) missing ??= path;
         else {
           load(lib);
           pre.push(luaCode(lib));
@@ -617,7 +620,7 @@ function convert(pack, meta, xml, exp, lua) {
 
 function convertLevel(pack, meta, xml, exp, lua) {
   const imgs = new Set();
-  const licence = attr(xml, /<el:license el:type="([^"]*)"/);
+  const licence = attr(xml, LICENCE);
   if (!licenceOk(licence)) {
     blockers = null;
     return reject(`Lizenz: ${licence || 'keine Angabe'}`);

@@ -183,7 +183,22 @@ export function pruneCharBranches(code, entries) {
  * build their world with functions that run in the init only.
  */
 export function bodies(code, entries) {
-  const all = [...code.matchAll(/^([ \t]*)function\b[\s\S]*?^\1end\b/gm)].map((m) => m[0]);
+  const found = [...code.matchAll(/^([ \t]*)function\b[\s\S]*?^\1end\b/gm)];
+  const all = found.map((m) => m[0]);
+  // a function whose "end" is not indented like its head (Cosmic Pearls: "  function ice ()" … "end"):
+  // up to its matching "end" (blocks counted, strings and comments skipped)
+  const bare = code.replace(/--\[\[[\s\S]*?\]\]|--[^\n]*|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g, (s) => s.replace(/[^\n]/g, ' '));
+  for (const h of bare.matchAll(/^[ \t]*function\b/gm)) {
+    if (found.some((m) => h.index >= m.index && h.index < m.index + m[0].length)) continue;
+    let depth = 0;
+    for (const w of bare.slice(h.index).matchAll(/\b(function|if|do|repeat|end|until)\b/g)) {
+      depth += w[1] === 'end' || w[1] === 'until' ? -1 : 1;
+      if (depth === 0) {
+        all.push(code.slice(h.index, h.index + w.index + w[0].length));
+        break;
+      }
+    }
+  }
   if (!entries) return all.join('\n');
   const byName = new Map([...functionRanges(code)].map(([n, [s, e]]) => [n, code.slice(s, e)]));
   const seen = new Set();
