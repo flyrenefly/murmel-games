@@ -15,6 +15,7 @@ import { join } from 'node:path';
 import { levelTexts } from './lib/enigma-texte.mjs';
 import { startInventory } from './lib/inventare.mjs';
 import { keepsYinYang, mainBall, steering } from './lib/steuerung.mjs';
+import { LICENCE, levelLicence, licenceOk } from './lib/lizenz.mjs';
 import { allTileKinds, api1Kind, bodies, api1VariableKinds, callbacksBuild, levelLibs, libFunctions, luaCode, luaFunctions, luaInit, luaProblems, pruneCharBranches, RUNTIME_WORLD, runtimeKinds, SINK_WORLD } from './lua-check.mjs';
 
 const [exportDir, enigmaData] = process.argv.slice(2);
@@ -258,11 +259,6 @@ function resolveTarget(token, objs) {
   }
   return objs.filter((o) => o.a.name === token);
 }
-
-const licenceOk = (l) => /GPL|GPJ|Donated to Enigma|public domain/i.test(l);
-
-/** <el:license el:type="…">; levels with wrapped XML break the line between the two (gorg, sadie). */
-const LICENCE = /<el:license\s+el:type="([^"]*)"/;
 
 function attr(xml, re) {
   return re.exec(xml)?.[1] ?? '';
@@ -626,10 +622,10 @@ function convert(pack, meta, xml, exp, lua) {
 
 function convertLevel(pack, meta, xml, exp, lua) {
   const imgs = new Set();
-  const licence = attr(xml, LICENCE);
-  if (!licenceOk(licence)) {
+  const licence = levelLicence(xml);
+  if (!licence) {
     blockers = null;
-    return reject(`Lizenz: ${licence || 'keine Angabe'}`);
+    return reject(`Lizenz: ${attr(xml, LICENCE) || 'keine Angabe'}`);
   }
   // Not built yet: other floors for fallen puzzles.
   // Hollow stones come as $hollow since the export of 12.11. (enigma-web 0d6063b4). A level that names
