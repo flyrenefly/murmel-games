@@ -49,6 +49,14 @@ jobs:
         working-directory: server
         env:
           TEST_DATABASE_URL: postgres://test:test@localhost:5432/murmel_test
+      - name: Alpine-Sicherheitsstand vor Veröffentlichung prüfen
+        run: |
+          bash -n deploy/server/release.sh
+          docker build --target runtime -t murmel-api:ci server
+          bash deploy/server/build-infra.sh
+          SITE_ADDRESS=localhost MURMEL_VERSION=ci POSTGRES_PASSWORD=fixture docker compose -f deploy/server/compose.yml config --quiet
+          test "$(docker image inspect -f '{{.Config.User}}' murmel-local-turn:secured)" = nobody:nogroup
+          test "$(docker image inspect -f '{{.Config.User}}' murmel-api:ci)" = node
       - uses: actions/upload-artifact@v7
         with:
           name: site
