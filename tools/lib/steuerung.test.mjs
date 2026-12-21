@@ -50,3 +50,8 @@ test('Yin-Yang der Startinventare: nur ohne Netzspiel und mit zwei Spielern', ()
   assert.equal(keepsYinYang(two, true), false);
   assert.equal(keepsYinYang([ac('marble_black', 1, 0)], false), false);
 });
+
+test('Steuerung: Glasmurmel neben Perlen bleibt Hauptkugel (Hillbilly, Blues Meditation)', () => {
+  assert.equal(run([ac('marble_glass', 1, 0), ac('pearl_white', 0)]).main, 0);
+  assert.equal(run([ac('marble_glass', 1, 0), ac('pearl_white', 2, 1), ac('pearl_white', 2, 1)]).main, 0);
+});

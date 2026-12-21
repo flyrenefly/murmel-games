@@ -679,9 +679,10 @@ function convertLevel(pack, meta, xml, exp, lua) {
   const blacks = actors.filter((k) => k === 'ac_marble_black').length;
   // further black marbles are steered together with the first (all of player 1)
   // a single white marble (no black one, no pearls) is the main ball as well
-  // the glass marble (owner YIN, controllers 1) is built only as the single main ball
+  // the glass marble (owner YIN, controllers 1) is built only as the main ball – pearls beside it are
+  // further balls (Hillbilly, Blues Meditation), but not a black marble or a second glass one
   const glasses = actors.filter((k) => k === 'ac_marble_glass').length;
-  if (glasses > 1 || (glasses && (blacks || actors.some((k) => /^ac_pearl/.test(k))))) reject('Akteur ac_marble_glass');
+  if (glasses > 1 || (glasses && (blacks || mainBall(w.actors).o.k !== 'ac_marble_glass'))) reject('Akteur ac_marble_glass');
   const soloWhite = blacks === 0 && !glasses && !actors.some((k) => /^ac_pearl/.test(k)) && actors.filter((k) => k === 'ac_marble_white').length === 1;
   if (blacks === 0 && !glasses && !actors.some((k) => /^ac_pearl/.test(k)) && !soloWhite) reject('Akteure: nicht genau eine schwarze Murmel');
   // A white marble is steered with the yin-yang, which Enigma hands out in single play only
@@ -1025,7 +1026,7 @@ function convertLevel(pack, meta, xml, exp, lua) {
           // unless it is a Lua function (maybe from a library) or an ot_ object we do not have. A pattern
           // ("bridge%b#*") that matches nothing is an empty group, unless callbacks may make objects later.
           const pattern = /[*?]/.test(t);
-          const unknown = act !== 'callback' && !/<el:dependency/.test(xml) && (pattern ? !callbacksBuild(lua?.code ?? '') : !(lua?.code ?? '').includes(`"${t}"`));
+          const unknown = act !== 'callback' && !/<el:dependency/.test(xml) && (pattern ? !callbacksBuild(lua?.code ?? '', t) : !(lua?.code ?? '').includes(`"${t}"`));
           // a plain (map) stone killed by an action: an object st_ref for it
           const cell = named && act === 'kill' && !objectImages(named.k) && !OXYD.test(named.k) && (STONES.has(named.k) || STONE_BASE.test(named.k)) ? [...allCells(w)].find((c) => c.o === named) : null;
           if (cell) objs.push({ x: cell.x, y: cell.y, k: 'st_ref', a: { $id: named.$id, name: named.name } });

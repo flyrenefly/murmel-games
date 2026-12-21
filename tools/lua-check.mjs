@@ -286,9 +286,31 @@ export function luaProblems(code, fns, api1 = false, entries = undefined) {
   return [...problems];
 }
 
-/** Whether the level's functions may change the world (wo[…] = …, wo(…), wo:drawMap/drawRect/drawBorder/add). */
-export function callbacksBuild(code) {
-  return /\bwo\s*(\[|\(|:\s*(draw\w+|add)\s*\()/.test(bodies(code));
+/**
+ * Whether the level's functions may change the world (wo[…] = …, wo(…), wo:drawMap/drawRect/drawBorder/add).
+ * With a name pattern ("bridge%1#*"): only whether they may set an object of that name – a function
+ * that only writes wo[…] = ti["k"] or a literal table, none of which mentions the name's stem, sets
+ * none (Hillbilly: its triggers put unnamed concrete, water and death stones).
+ */
+export function callbacksBuild(code, pattern) {
+  const text = bodies(code);
+  if (!/\bwo\s*(\[|\(|:\s*(draw\w+|add)\s*\()/.test(text)) return false;
+  const stem = pattern?.replace(/[%#*?].*$/, '');
+  if (!stem || /\bwo\s*(\(|:\s*(draw\w+|add)\s*\()/.test(text) || /\bti\s*\[\s*[^"\s]/.test(text)) return true;
+  // the tiles the functions use, with the tiles those are built from
+  let seen = text;
+  const keys = new Set();
+  for (let more = true; more; ) {
+    more = false;
+    for (const m of seen.matchAll(/\bti\s*\[\s*"((?:[^"\\]|\\.)*)"\s*\]/g)) {
+      if (keys.has(m[1])) continue;
+      keys.add(m[1]);
+      more = true;
+      const esc = m[1].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      for (const d of code.matchAll(new RegExp(`^[ \\t]*ti\\s*\\[\\s*"${esc}"\\s*\\]\\s*=(?!=)[^\\n]*`, 'gm'))) seen += '\n' + d[0];
+    }
+  }
+  return seen.includes(stem);
 }
 
 /** The wo:drawMap/drawRect/drawBorder calls in a piece of Lua: method, argument text, drawn keys. */
