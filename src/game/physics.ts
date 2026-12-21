@@ -67,7 +67,7 @@ export interface Toucher {
   invisible?: boolean;
   /** Shielded (it_umbrella): st_barrier with it_umbrella rebounds it. */
   shielded?: boolean;
-  /** Which actor (st_portal): 'horse', 'pearl_white' or empty. */
+  /** Which actor (st_portal): 'horse', 'pearl_white', 'marble_glass' (by the current colour, as Marble::traitsIdx) or empty. */
   actor?: string;
   /** Another actor's owner (horse with attribute owner): it wields that player's first item. */
   owner?: number;
@@ -554,7 +554,7 @@ export class PhysicsWorld {
       const f = forces.get(m);
       if (!f) return;
       this.advance(m, f);
-      this.collide(m, onContact, { by: i, color: m.color, invisible: m.invisible, shielded: m.shielded, actor: m.rotor ? 'rotor' : m.pearl && m.color === 1 ? 'pearl_white' : '' });
+      this.collide(m, onContact, { by: i, color: m.color, invisible: m.invisible, shielded: m.shielded, actor: m.rotor ? 'rotor' : m.pearl && m.color === 1 ? 'pearl_white' : !m.pearl && m.color === 2 ? 'marble_glass' : '' });
       this.keepInWorld(m);
       if (m.jump > 0) m.jump = Math.max(0, m.jump - dt);
       else if (!m.shielded && !m.rotor) this.sinkStep(m, i, onContact);
