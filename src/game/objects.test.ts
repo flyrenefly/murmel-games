@@ -1854,6 +1854,21 @@ describe('ac_marble_glass', () => {
     expect(steps(slow, 0.3).filter((c) => c.kind === 'shatter')).toEqual([]);
   });
 
+  it('stays the main ball next to pearls (Hillbilly, Blues Meditation)', () => {
+    const w = new PhysicsWorld(
+      parseLevel({
+        id: 'g', title: 'G', author: 'x', license: 'GPL', map: ['#######', '#@...A#', '#A....#', '#######'], legend: {},
+        mainPearl: { k: 'ac_marble_glass', a: { color: '2' } },
+        actors: [{ x: 4.5, y: 2.5, k: 'ac_pearl_white', a: { controllers: '0' } }],
+      }),
+    );
+    expect(w.marbles.length).toBe(2);
+    expect(w.marbles[0].glass).toBe(true);
+    expect(w.marbles[1].pearl).toBe(true);
+    expect(w.marbles[1].glass).toBeFalsy();
+    expect(w.marbles[1].color).toBe(1);
+  });
+
   it('does not sink in the swamp', () => {
     const w = glassLevel(['#######', '#@~~~A#', '#A....#', '#######'], { '~': { floor: 'fl_swamp' } });
     expect(steps(w, 3).filter((c) => c.kind === 'sunk')).toEqual([]);

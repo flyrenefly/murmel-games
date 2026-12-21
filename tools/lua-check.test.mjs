@@ -96,6 +96,16 @@ test('callbacksBuild: nur Funktionen, die die Welt ändern, zählen', async () =
   assert.equal(callbacksBuild('function f()\n    wo:drawMap(ti, po(1, 1), " ", {"x"})\nend'), true);
 });
 
+test('callbacksBuild mit Muster: nur Rückrufe, die so benannte Objekte setzen können (Hillbilly)', async () => {
+  const { callbacksBuild } = await import('./lua-check.mjs');
+  const code = 'ti["# "] = {"st_concrete"}\nti["b"] = {"fl_bridge", "bridge%%#"}\nfunction f(v, s)\n    wo[s + {2, -1}] = ti["# "]\n    wo[s] = {"st_death"}\nend';
+  assert.equal(callbacksBuild(code, 'bridge%1#*'), false);
+  assert.equal(callbacksBuild(code.replace('ti["# "]\n', 'ti["b"]\n'), 'bridge%1#*'), true);
+  assert.equal(callbacksBuild('function f()\n    wo[po(1, 1)] = {"st_door", name="door7"}\nend', 'door*'), true);
+  assert.equal(callbacksBuild('function f()\n    wo:drawMap(ti, po(1, 1), " ", {"x"})\nend', 'bridge*'), true);
+  assert.equal(callbacksBuild('function f()\n    wo[po(1, 1)] = ti[k]\nend', 'bridge*'), true);
+});
+
 test('Laufzeit-Arten: eine Art im Zeichenaufruf ist kein Kartenschlüssel', async () => {
   const { runtimeKinds } = await import('./lua-check.mjs');
   const code = 'ti["~"] = {"fl_water"}\nti["o"] = {"st_oxyd_d"} .. ti["~"]\nfunction f()\n    wo:drawRect({2,0},{17,0},{"it_cross"} .. ti({"st_nil"}))\nend';
