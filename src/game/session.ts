@@ -170,6 +170,8 @@ export class GameSession {
         this.physics?.setSolid(c, r, kind !== null && !hollow);
         this.ui.floorChanged();
       },
+      // BasicBall "_setcolor" (st_inkwell): only a marble on the floor in its NORMAL state
+      setMarbleColor: (m, color) => (this.falling[m] ?? -1) < 0 && (this.inVortex[m] ?? 0) === 0 && (this.physics?.recolor(m, color) ?? false),
     }, this.rng, lv.compat);
     const objects = this.objects;
     if (lv.world.FallenPuzzle) objects.fallenPuzzle = lv.world.FallenPuzzle;
@@ -681,6 +683,7 @@ export class GameSession {
       else if (e.name === 'laser') this.ui.sound('laser');
       else if (e.name === 'glass') this.ui.sound('shatter');
       else if (e.name === 'bomb') this.ui.sound('bomb');
+      else if (e.name === 'drown') this.ui.enigmaSound('drown', 1); // InkwellStone: sound_event("drown")
     }
   }
 
@@ -717,8 +720,9 @@ export class GameSession {
 
   /** The steered marble of a player (0 black/pearls, 1 white), -1 = none. */
   marbleOf(player: number): number {
-    if (player === 0) return this.physics.marbles.findIndex((m) => m.color !== 1 || m.pearl);
-    return this.physics.marbles.findIndex((m) => m.color === 1 && !m.pearl && !m.passive && !m.ownerless && !m.follow);
+    // (by the colour at the start: an inkwell may have changed it)
+    if (player === 0) return this.physics.marbles.findIndex((m) => (m.baseColor ?? m.color) !== 1 || m.pearl);
+    return this.physics.marbles.findIndex((m) => (m.baseColor ?? m.color) === 1 && !m.pearl && !m.passive && !m.ownerless && !m.follow);
   }
 
   /** One step with the input of both players. */
@@ -756,7 +760,7 @@ export class GameSession {
     this.objects.player = this.ownerOf(this.physics.current);
     this.ui.items();
     this.ui.sound('menu');
-    this.ui.toast(this.physics.marbles[this.physics.current].color === 1 ? t('Weiße Murmel') : t('Schwarze Murmel'), 900);
+    this.ui.toast((this.physics.marbles[this.physics.current].baseColor ?? this.physics.marbles[this.physics.current].color) === 1 ? t('Weiße Murmel') : t('Schwarze Murmel'), 900);
     return true;
   }
 

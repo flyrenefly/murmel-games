@@ -75,7 +75,10 @@ export interface Toucher {
 
 /** A marble: black (the player's) or white (second marble, swapped with the yin-yang). */
 export interface Marble extends Body {
-  readonly color: number;
+  /** Current colour (0 black, 1 white, 2 glass); an inkwell changes it during play (BasicBall "_setcolor"). */
+  color: number;
+  /** The colour before the first change (st_inkwell): player, steering and yin-yang go by it, as Enigma keeps owner and controllers. */
+  baseColor?: number;
   /** Position before the last physics step (for interpolation). */
   readonly prev: { x: number; y: number };
   /** false while falling/shattered. */
@@ -492,11 +495,11 @@ export class PhysicsWorld {
       // pearls have controllers = 3 and always do.
       const cur = this.marbles[this.cur];
       // Zu zweit: every steered marble feels the force of its own player at the same time.
-      const two = this.coop && (m.controllers !== undefined ? m.controllers === 2 : m.color === 1 && !m.pearl);
+      const two = this.coop && (m.controllers !== undefined ? m.controllers === 2 : (m.baseColor ?? m.color) === 1 && !m.pearl);
       // (a pearl Lua made with controllers = CTRL_NONE is passive: no mouse – The Inferno)
       const steered = m.controllers !== undefined
         ? (m.controllers & (this.coop ? 3 : 1 << this.playerOf(this.cur))) !== 0
-        : this.coop ? !m.passive && !m.ownerless : i === this.cur || (m.pearl && !m.passive) || (m.follow && cur && cur.color === m.color);
+        : this.coop ? !m.passive && !m.ownerless : i === this.cur || (m.pearl && !m.passive) || (m.follow && cur && (cur.baseColor ?? cur.color) === (m.baseColor ?? m.color));
       const k = (steered ? adhesion : 0) * (m.adhesion ?? 1);
       const [ffx, ffy] = this.floorForce(m.pos);
       let ux = two ? this.axisForce2.x + mx2 : this.axisForce.x + mx;
@@ -806,7 +809,20 @@ export class PhysicsWorld {
   /** The player marble i belongs to: 0 = YIN, 1 = YANG (by default the white marble). */
   playerOf(i: number): number {
     const m = this.marbles[i];
-    return m?.owner ?? (m && m.color === 1 && !m.pearl ? 1 : 0);
+    return m?.owner ?? (m && (m.baseColor ?? m.color) === 1 && !m.pearl ? 1 : 0);
+  }
+
+  /**
+   * BasicBall "_setcolor" (InkwellStone): only in the NORMAL state (not falling, shattered or jumping).
+   * Glass (2) never sinks, ignores lasers and shatters on hard hits; the mass stays (traits of its kind).
+   */
+  recolor(i: number, color: number): boolean {
+    const m = this.marbles[i];
+    if (!m || !m.active || m.jump > 0) return false;
+    m.baseColor ??= m.color;
+    m.color = color;
+    m.glass = color === 2;
+    return true;
   }
 
   /** Marbles the yin-yang can lead to: not those that only roll along, and pearls only as a player's main ball. */

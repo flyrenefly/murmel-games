@@ -167,6 +167,8 @@ const OBJECTS = [
   [/^it_strip(_[nesw]+)?$/, ['it_strip']],
   [/^it_puller(_[nesw])?$/, ['it_puller', 'it_explosion']],
   [/^st_knight$/, ['st_knight', 'sh_round']],
+  // st_inkwell: the marble changes colour – all three marbles' images (classic.ts INK_MARBLES)
+  [/^st_inkwell(_black|_white|_empty)?$/, ['st_inkwell', 'sh_round', 'ac_marble_black', 'ac_marble_black_fall', 'ac_marble_black_jump', 'ac_marble_white', 'ac_marble_white_fall', 'ac_marble_white_jump', 'ac_marble_glass', 'ac_marble_glass_fall', 'ac_marble_glass_jump', 'sh_marble_jump']],
   [/^st_dispenser(_bombblack|_bombwhite|_dynamite|_extralife)?$/, ['st_dispenser_bombblack', 'st_dispenser_bombwhite', 'st_dispenser_dynamite', 'st_dispenser_extralife', 'sh_round', 'it_bomb', 'it_dynamite', 'it_dynamite_burning', 'it_extralife', 'it_explosion', 'it_crack_abyss', 'it_crack_water', 'it_meditation_hollow']],
   [/^st_shogun(_s|_m|_sm|_l|_sl|_ml|_sml)?$/, ['st_shogun', 'sh_shogun_s', 'sh_shogun_m', 'sh_shogun_l']],
   [/^it_shogun(_s|_m|_l)?$/, ['it_shogun_s', 'it_shogun_m', 'it_shogun_l']],

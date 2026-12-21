@@ -290,3 +290,49 @@ describe('horse with an owner (Enignimm, Rotor Guards: player::MayPickup)', () =
     expect(s.objects.objects.find((o) => o.kind === 'it_umbrella')!.gone).toBeFalsy();
   });
 });
+
+describe('st_inkwell in play (InkwellStone::actor_hit → BasicBall "_setcolor")', () => {
+  const file = {
+    id: 'test:tinte',
+    title: 'Tinte',
+    author: 'test',
+    license: 'GPL',
+    map: ['#########', '#a.....a#', '#.......#', '#.......#', '#...@...#', '#########'],
+    legend: { a: { stone: 'st_oxyd', symbol: 'A' } },
+    objects: [{ x: 4, y: 1, k: 'st_inkwell_black', a: { $state: '2' } }],
+  } as unknown as LevelFile;
+  /** Push north (gently: a glass marble shatters on a hard hit) until the well starts to change or n steps. */
+  const north = (s: GameSession, n = 3000, force = 4) => {
+    const well = s.objects.objects[0];
+    for (let i = 0; i < n && well.inkSince === undefined; i++) s.step({ ...NO_CONTROL, ax: 0, ay: s.physics.marbles[0].vel.y < -2 ? force : -force });
+  };
+
+  it('the black marble turns glass in the empty well, the well fills black; glass marble back to black empties it', async () => {
+    const s = await GameSession.create(file, { seed: 1 });
+    const well = s.objects.objects[0];
+    north(s);
+    expect([s.physics.marbles[0].color, s.physics.marbles[0].glass, well.state]).toEqual([2, true, 6]);
+    for (let i = 0; i < 160; i++) s.step({ ...NO_CONTROL, ax: 0, ay: 2 }); // 400 ms, away
+    expect(well.state).toBe(0); // BLACK_INK
+    north(s);
+    expect([s.physics.marbles[0].color, s.physics.marbles[0].glass, well.state]).toEqual([0, false, 3]);
+    expect(s.falls).toBe(0);
+  });
+
+  it('a recoloured white marble still belongs to player 2 (Spy vs. Spy: owner and controllers stay)', async () => {
+    const s = await GameSession.create({ ...file, actors: [{ k: 'ac_marble_white', x: 2.5, y: 3.5 }] } as unknown as LevelFile, { seed: 1 });
+    const white = s.marbleOf(1);
+    expect(white).toBeGreaterThan(0);
+    s.physics.recolor(white, 2);
+    expect([s.marbleOf(0), s.marbleOf(1), s.physics.playerOf(white)]).toEqual([0, white, 1]);
+  });
+
+  it('a glass marble that shatters on the hit stays glass and leaves the well as it was', async () => {
+    const s = await GameSession.create({ ...file, objects: [{ x: 4, y: 1, k: 'st_inkwell_black', a: { $state: '0' } }] } as unknown as LevelFile, { seed: 1 });
+    s.physics.recolor(0, 2);
+    const well = s.objects.objects[0];
+    for (let i = 0; i < 600 && s.falls === 0; i++) s.step({ ...NO_CONTROL, ax: 0, ay: -40 });
+    expect(s.falls).toBe(1);
+    expect(well.state).toBe(0);
+  });
+});

@@ -1955,3 +1955,72 @@ describe('puzzle stones Lua sets during play', () => {
     expect(w.puzzleFragment(a)).toEqual({ cluster: [a, b], complete: true });
   });
 });
+
+describe("st_inkwell (InkwellStone)", () => {
+  const ink = (state: string, ok = true) => {
+    const calls: [number, number][] = [];
+    const env: ObjectEnv = {
+      stoneAt: () => false,
+      floorAt: () => "fl_gray",
+      setFloor: () => {},
+      setMarbleColor: (m, c) => {
+        calls.push([m, c]);
+        return ok;
+      },
+    };
+    const w = new ObjectWorld([{ x: 2, y: 2, k: "st_inkwell_black", a: { $state: state } }], W, {}, env);
+    return { w, calls, o: w.objects[0] };
+  };
+
+  it("an empty well takes the colour of a black or white marble: the marble turns glass", () => {
+    const { w, calls, o } = ink("2");
+    w.hit(2, 2, 0, -1, 0, -3, -3, 0, 0);
+    expect(calls).toEqual([[0, 2]]);
+    expect(o.state).toBe(6); // EMPTY_TO_BLACK
+    expect(w.events).toContainEqual({ type: "sound", name: "drown" });
+    w.update(299);
+    expect(o.state).toBe(6);
+    w.update(1);
+    expect(o.state).toBe(0); // BLACK_INK
+    const white = ink("2");
+    white.w.hit(2, 2, 1, -1, 0, -3, -3, 0, 1);
+    expect(white.calls).toEqual([[1, 2]]);
+    white.w.update(300);
+    expect(white.o.state).toBe(1); // WHITE_INK
+  });
+
+  it("ink colours a glass marble and empties the well; other colours do nothing", () => {
+    const black = ink("0");
+    black.w.hit(2, 2, 2, -1, 0, -3, -3, 0, 0);
+    expect(black.calls).toEqual([[0, 0]]);
+    black.w.update(300);
+    expect(black.o.state).toBe(2);
+    const white = ink("1");
+    white.w.hit(2, 2, 2, -1, 0, -3, -3, 0, 0);
+    expect(white.calls).toEqual([[0, 1]]);
+    const none = ink("0");
+    none.w.hit(2, 2, 0, -1, 0, -3, -3, 0, 0); // black marble, black ink
+    none.w.hit(2, 2, 1, -1, 0, -3, -3, 0, 1); // white marble, black ink
+    expect(none.calls).toEqual([]);
+    expect(none.o.state).toBe(0);
+  });
+
+  it("keeps its state when the marble cannot change colour (shattered, falling) and during a change", () => {
+    const { w, calls, o } = ink("0", false);
+    w.hit(2, 2, 2, -1, 0, -3, -3, 0, 0);
+    expect(calls).toEqual([[0, 0]]);
+    expect(o.state).toBe(0);
+    expect(w.events).not.toContainEqual({ type: "sound", name: "drown" });
+    const busy = ink("2");
+    busy.w.hit(2, 2, 0, -1, 0, -3, -3, 0, 0);
+    busy.w.hit(2, 2, 1, -1, 0, -3, -3, 0, 1);
+    expect(busy.calls).toEqual([[0, 2]]);
+  });
+
+  it("is a solid stone; the kind without state follows the name (st_inkwell: empty)", () => {
+    const { w } = ink("0");
+    expect(w.blockAt(2, 2, 0)).toBe(ALL_FACES);
+    const plain = new ObjectWorld([{ x: 1, y: 1, k: "st_inkwell" }, { x: 2, y: 1, k: "st_inkwell_white" }], W, {});
+    expect(plain.objects.map((x) => x.state)).toEqual([2, 1]);
+  });
+});
