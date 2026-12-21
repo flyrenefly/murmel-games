@@ -13,7 +13,8 @@ x-logging: &logging
 services:
   caddy:
     logging: *logging
-    image: caddy:2-alpine
+    image: murmel-local-caddy:secured
+    pull_policy: never
     restart: unless-stopped
     ports:
       - "80:80"
@@ -114,7 +115,8 @@ services:
   # Rückweg: docker compose stop turn; ufw-Regeln „turn“ löschen (docs/SERVER.md).
   turn:
     logging: *logging
-    image: coturn/coturn:4.19.2-alpine
+    image: murmel-local-turn:secured
+    pull_policy: never
     restart: unless-stopped
     network_mode: host
     environment:
@@ -140,7 +142,8 @@ services:
 
   db:
     logging: *logging
-    image: postgres:18-alpine
+    image: murmel-local-db:secured
+    pull_policy: never
     restart: unless-stopped
     environment:
       POSTGRES_USER: murmel

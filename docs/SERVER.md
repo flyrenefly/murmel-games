@@ -377,3 +377,9 @@ die Bestenlisten ohnehin entsteht.
 - **Erst fragen:** DNS-Einträge, neue kostenpflichtige Dienste, Datenbankschema-Änderungen nach
   dem Start, Änderungen an der Datenschutzerklärung.
 - **Nie:** Passwörter speichern, Tracking/Werbung, Geheimnisse im Repo, Spielerdaten außerhalb der EU.
+
+## Alpine-Updates bei Releases
+
+Vor dem Umschalten baut release.sh die API und über build-infra.sh die lokalen Images für Caddy, TURN und PostgreSQL. Die Compose-Datei erwartet diese drei lokalen Tags, auch bei einer Neuinstallation. Bei manueller Bereitstellung zuerst im Repository bash deploy/server/build-infra.sh ausführen. Die Ausgangsimages müssen aus vertrauenswürdigen Quellen stammen. Für ein bewusstes Versionsupdate zuerst die gewünschten Herstellerimages laden, prüfen und die Paketgrenzen in server/Dockerfile und deploy/server/infra.Dockerfile synchron anheben. Änderungen am Prüfblock entwerten dessen Build-Cache.
+
+Der Stand vom 21.12.2026 ist eine Untergrenze. Ein unbekannter Alpine-Zweig stoppt den Build. Bei einem Rückgriff auf alte API-Releases deren Paketstand vorab prüfen. Nach dem Wechsel Datenbank, API, HTTPS und TURN prüfen.

@@ -36,7 +36,8 @@ activate() { # activate VERSION – Spiel umhängen, API-Image tauschen, prüfen
   # Apple-Schlüssel (compose.yml): ohne Datei /dev/null einhängen (Apple-Anmeldung aus), damit Docker
   # nicht als root ein leeres Verzeichnis apple-signin.p8 anlegt
   if [ -f "$ROOT/apple-signin.p8" ]; then unset APPLE_KEY_HOST; else export APPLE_KEY_HOST=/dev/null; log "apple-signin.p8 fehlt – Apple-Anmeldung aus"; fi
-  docker compose up -d --remove-orphans
+  # Auch im if-Zweig explizit scheitern, wenn Compose einen Dienst ablehnt.
+  docker compose up -d --remove-orphans || return 1
   # ein geändertes Caddyfile übernimmt Caddy nur nach einem Neuladen
   docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile >/dev/null 2>&1 || log "Caddy-Neuladen gescheitert"
   for _ in $(seq 1 30); do
@@ -74,6 +75,7 @@ mv "$RELEASES/$v.tmp" "$RELEASES/$v"
 
 # API-Image bauen, Betriebsdateien übernehmen
 docker build -q -t "murmel-api:$v" "$src" >/dev/null
+bash "$src/../deploy/server/build-infra.sh"
 # Spielcode dieser Version für die Bestenliste (docs/SPEC-bestenliste.md): die API spielt eingereichte
 # Läufe damit nach, schreibgeschützt unter /game (compose.yml). Aus Git, nicht aus dem Arbeitsbaum.
 repo="$src/.."
