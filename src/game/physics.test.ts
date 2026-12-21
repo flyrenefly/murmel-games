@@ -524,3 +524,22 @@ describe('floor friction/adhesion per cell (Floor::get_friction, get_adhesion)',
     expect(floorProps('fl_gray')).toEqual({ friction: 5, adhesion: 3 });
   });
 });
+
+describe('recolouring a marble (InkwellStone → BasicBall "_setcolor")', () => {
+  it('a white marble turned glass stays player 2, is glass and no longer white; back to white it is white again', () => {
+    const w = new PhysicsWorld(parseLevel({
+      id: 'ink', title: 'Ink', author: 'x', license: 'GPL',
+      map: ['#########', '#@.....A#', '#.......#', '#A......#', '#########'],
+      actors: [{ k: 'ac_marble_white', x: 5.5, y: 2.5 }],
+    }));
+    const i = w.marbles.findIndex((m) => m.color === 1);
+    expect(i).toBeGreaterThan(0);
+    expect(w.playerOf(i)).toBe(1);
+    expect(w.recolor(i, 2)).toBe(true);
+    expect([w.marbles[i].color, w.marbles[i].glass, w.playerOf(i)]).toEqual([2, true, 1]);
+    expect(w.recolor(i, 1)).toBe(true);
+    expect([w.marbles[i].color, w.marbles[i].glass, w.playerOf(i)]).toEqual([1, false, 1]);
+    w.setActive(false, i);
+    expect(w.recolor(i, 2)).toBe(false);
+  });
+});

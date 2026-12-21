@@ -157,6 +157,9 @@ function levelImages(level: Level): string[] {
   return names;
 }
 
+/** A marble an inkwell recolours: black, white or glass (with falling and jumping). */
+export const INK_MARBLES = ['ac_marble_black', 'ac_marble_black_fall', 'ac_marble_black_jump', 'ac_marble_white', 'ac_marble_white_fall', 'ac_marble_white_jump', 'ac_marble_glass', 'ac_marble_glass_fall', 'ac_marble_glass_jump', 'sh_marble_jump'];
+
 /** Images of another actor (models-2d.lua: the killer looks like a pearl). */
 export function actorImages(kind: string, color?: string): string[] {
   if (kind === 'ac_rotor') return ['ac_rotor', 'sh_rotor'];
@@ -261,6 +264,8 @@ export function objectImages(kind: string): string[] {
   if (/^st_turnstile(_red|_green)?$/.test(kind)) return ['st_turnstile', 'st_turnstile_green', 'sh_solid'];
   if (kind.startsWith('st_turnstilearm')) return ['st_puzzle_blue', 'sh_solid'];
   if (kind.startsWith('st_lightpassenger')) return ['st_lightpassenger', 'st_lightpassenger_off', 'st_lightpassenger_break', 'sh_rawglass'];
+  // st_inkwell: the marble changes colour – all three marbles' images
+  if (kind.startsWith('st_inkwell')) return ['st_inkwell', 'sh_round', ...INK_MARBLES];
   if (kind.startsWith('st_dispenser')) return [kind === 'st_dispenser' ? 'st_dispenser_bombblack' : kind, 'sh_round', 'it_bomb', 'it_dynamite', 'it_dynamite_burning', 'it_extralife', 'it_explosion', 'it_crack_abyss', 'it_crack_water', 'it_meditation_hollow'];
   if (kind === 'st_thief') return ['st_bluegray', 'thief_template', 'st_thief_capture', 'sh_round', 'it_bag'];
   if (kind.startsWith('it_coin')) return ['it_coin_s', 'it_coin_m', 'it_coin_l'];
@@ -894,6 +899,12 @@ export class ClassicView {
       const look = world.passengerLook(o);
       if (pass === 'shadow') this.image('sh_rawglass', px, py);
       else this.frame(look.image, look.frame, px, py);
+      return;
+    }
+    if (o.cls === 'inkwell') {
+      // st_inkwell: one strip of 9 subimages for ink, empty and the changes between them
+      if (pass === 'shadow') this.image('sh_round', px, py);
+      else this.frame('st_inkwell', world.inkwellFrame(o), px, py);
       return;
     }
     if (o.cls === 'dispenser') {

@@ -27,7 +27,7 @@ export function isStartItem(d: ObjectDef): boolean {
   return d.x === -1 && d.y >= 0 && d.k.startsWith('it_');
 }
 
-export type ObjectClass = 'door' | 'switch' | 'trigger' | 'document' | 'grate' | 'box' | 'timer' | 'quake' | 'death' | 'oneway' | 'puzzle' | 'wormhole' | 'impulse' | 'meditation' | 'landmine' | 'seed' | 'boulder' | 'wand' | 'oxydref' | 'spring' | 'chameleon' | 'extralife' | 'passage' | 'yinyang' | 'swap' | 'fourswitch' | 'chess' | 'blur' | 'vortex' | 'tool' | 'actorimpulse' | 'flag' | 'springboard' | 'magnet' | 'sensor' | 'key' | 'keyswitch' | 'laser' | 'mirror' | 'crack' | 'scales' | 'bridge' | 'counter' | 'pull' | 'rotator' | 'blocker' | 'laserswitch' | 'window' | 'breakstone' | 'explosion' | 'debris' | 'dynamite' | 'bomb' | 'coin' | 'coinslot' | 'thief' | 'bag' | 'dispenser' | 'lightpassenger' | 'turnstile' | 'turnstilearm' | 'ice' | 'shogun' | 'shogundot' | 'knight' | 'deathitem' | 'puller' | 'strip' | 'burnable' | 'cross' | 'squashed' | 'polarswitch' | 'barrier' | 'magic' | 'ghost' | 'disco' | 'monoflop' | 'flash' | 'scissors' | 'rubberstone' | 'bottle' | 'portal' | 'pipe' | 'mail' | 'volcano' | 'brake' | 'flthief' | 'charge' | 'surprise' | 'trap' | 'stsurprise' | 'spitter' | 'yystone' | 'jamb' | 'floorref' | 'forward' | 'rps' | 'stoneref';
+export type ObjectClass = 'door' | 'switch' | 'trigger' | 'document' | 'grate' | 'box' | 'timer' | 'quake' | 'death' | 'oneway' | 'puzzle' | 'wormhole' | 'impulse' | 'meditation' | 'landmine' | 'seed' | 'boulder' | 'wand' | 'oxydref' | 'spring' | 'chameleon' | 'extralife' | 'passage' | 'yinyang' | 'swap' | 'fourswitch' | 'chess' | 'blur' | 'vortex' | 'tool' | 'actorimpulse' | 'flag' | 'springboard' | 'magnet' | 'sensor' | 'key' | 'keyswitch' | 'laser' | 'mirror' | 'crack' | 'scales' | 'bridge' | 'counter' | 'pull' | 'rotator' | 'blocker' | 'laserswitch' | 'window' | 'breakstone' | 'explosion' | 'debris' | 'dynamite' | 'bomb' | 'coin' | 'coinslot' | 'thief' | 'bag' | 'dispenser' | 'lightpassenger' | 'turnstile' | 'turnstilearm' | 'ice' | 'shogun' | 'shogundot' | 'knight' | 'deathitem' | 'puller' | 'strip' | 'burnable' | 'cross' | 'squashed' | 'polarswitch' | 'barrier' | 'magic' | 'ghost' | 'disco' | 'monoflop' | 'flash' | 'scissors' | 'rubberstone' | 'bottle' | 'portal' | 'pipe' | 'mail' | 'volcano' | 'brake' | 'flthief' | 'charge' | 'surprise' | 'trap' | 'stsurprise' | 'spitter' | 'yystone' | 'jamb' | 'floorref' | 'forward' | 'rps' | 'stoneref' | 'inkwell';
 
 /** Items (it_*): they lie on the floor, stones can move onto them. */
 const ITEM_CLASSES = new Set<ObjectClass>(['trigger', 'document', 'wormhole', 'meditation', 'landmine', 'seed', 'wand', 'spring', 'extralife', 'yinyang', 'vortex', 'tool', 'flag', 'springboard', 'magnet', 'sensor', 'key', 'crack', 'explosion', 'debris', 'dynamite', 'bomb', 'coin', 'bag', 'shogundot', 'deathitem', 'puller', 'strip', 'burnable', 'cross', 'squashed', 'bottle', 'pipe', 'surprise', 'trap']);
@@ -381,6 +381,8 @@ export interface ObjectEnv {
   floorAttr?(col: number, row: number, key: string): string | undefined;
   /** Cells whose floor floods at the level start (fl_water_source, FloodStream FLOODING). */
   floodSources?(): [number, number][];
+  /** BasicBall "_setcolor" on marble i (InkwellStone): false if it is not NORMAL (falling, shattered, jumping). */
+  setMarbleColor?(marble: number, color: number): boolean;
 }
 
 const NO_ENV: ObjectEnv = { stoneAt: () => false, floorAt: () => 'fl_gray', setFloor: () => {} };
@@ -475,6 +477,8 @@ export interface GameObject {
   slot?: { inserting?: number; until: number; add: number };
   /** BreakStone: start of BREAKING (removed after the animation). */
   breaking?: number;
+  /** InkwellStone: start of the change between ink and empty (3 frames à 100 ms). */
+  inkSince?: number;
   /** Blocker: stone (solid, shrinking, growing) or item (open, with its lock state). */
   blocker?: { phase: 'solid' | 'shrinking' | 'growing' | 'open'; since: number; lock: 'idle' | 'new' | 'locked' | 'unlocked'; stone?: GameObject | null };
   /** Rotator: start of the current turn, and the neighbours remembered for its impulses. */
@@ -543,7 +547,7 @@ export type ObjectEvent =
   | { type: 'oxydMsg'; col: number; row: number; msg: string; value: boolean }
   /** A stone triggered the Oxyd stone in this cell (OxydStone "_trigger" → tryOpen). */
   | { type: 'oxyd'; col: number; row: number }
-  | { type: 'sound'; name: 'switch' | 'door' | 'triggerdown' | 'triggerup' | 'pickup' | 'move' | 'explode' | 'fakeoxyd' | 'landmine' | 'mirror' | 'laser' | 'glass' | 'bomb' };
+  | { type: 'sound'; name: 'switch' | 'door' | 'triggerdown' | 'triggerup' | 'pickup' | 'move' | 'explode' | 'fakeoxyd' | 'landmine' | 'mirror' | 'laser' | 'glass' | 'bomb' | 'drown' };
 
 export function objectClass(kind: string): ObjectClass | null {
   if (/^st_door(_[abcd])?(_ew)?(_open)?$/.test(kind)) return 'door';
@@ -605,6 +609,7 @@ export function objectClass(kind: string): ObjectClass | null {
   if (kind === 'st_ref') return 'stoneref';
   if (kind === 'fl_forward') return 'forward';
   if (kind === 'st_document' || kind === 'st_pebble') return 'rps';
+  if (/^st_inkwell(_black|_white|_empty)?$/.test(kind)) return 'inkwell';
   if (/^st_jamb(_black|_white)?$/.test(kind)) return 'jamb';
   if (/^st_yinyang(_instant|_active|_inactive)?$/.test(kind)) return 'yystone';
   if (kind === 'it_trap') return 'trap';
@@ -866,7 +871,7 @@ export class ObjectWorld {
         if (o.state === 1 && !o.moving) continue;
         return doorFaces(o);
       }
-      if (o.cls === 'switch' || o.cls === 'timer' || o.cls === 'quake' || o.cls === 'death' || o.cls === 'boulder' || o.cls === 'swap' || o.cls === 'pull' || o.cls === 'rotator' || o.cls === 'fourswitch' || o.cls === 'chess' || o.cls === 'blur' || o.cls === 'actorimpulse' || o.cls === 'keyswitch' || o.cls === 'laser' || o.cls === 'mirror' || o.cls === 'laserswitch' || o.cls === 'breakstone' || o.cls === 'coinslot' || o.cls === 'thief' || o.cls === 'dispenser' || o.cls === 'lightpassenger' || o.cls === 'turnstile' || o.cls === 'turnstilearm' || o.cls === 'ice' || o.cls === 'shogun' || (o.cls === 'knight' && o.state < 4) || (o.cls === 'blocker' && (o.blocker ? o.blocker.phase === 'solid' || o.blocker.phase === 'growing' : !o.kind.startsWith('it_'))) || (o.cls === 'box' && !o.gone)) return ALL_FACES;
+      if (o.cls === 'switch' || o.cls === 'timer' || o.cls === 'quake' || o.cls === 'death' || o.cls === 'boulder' || o.cls === 'swap' || o.cls === 'pull' || o.cls === 'rotator' || o.cls === 'fourswitch' || o.cls === 'chess' || o.cls === 'blur' || o.cls === 'actorimpulse' || o.cls === 'keyswitch' || o.cls === 'laser' || o.cls === 'mirror' || o.cls === 'laserswitch' || o.cls === 'breakstone' || o.cls === 'coinslot' || o.cls === 'thief' || o.cls === 'dispenser' || o.cls === 'lightpassenger' || o.cls === 'turnstile' || o.cls === 'turnstilearm' || o.cls === 'ice' || o.cls === 'inkwell' || o.cls === 'shogun' || (o.cls === 'knight' && o.state < 4) || (o.cls === 'blocker' && (o.blocker ? o.blocker.phase === 'solid' || o.blocker.phase === 'growing' : !o.kind.startsWith('it_'))) || (o.cls === 'box' && !o.gone)) return ALL_FACES;
       if (o.cls === 'oneway') return onewayFaces(o, color);
       if (o.cls === 'window' && !o.gone) return windowFaces(o) | PANES;
       // PassageStone::collision_response: only an actor of the stone's colour passes.
@@ -1065,6 +1070,22 @@ export class ObjectWorld {
         if (p?.blink && p.breaking === undefined && this.wields('it_hammer')) {
           p.breaking = this.now;
           this.events.push({ type: 'sound', name: 'explode' });
+        }
+        return;
+      }
+      if (o.cls === 'inkwell') {
+        // InkwellStone::actor_hit: ink colours a glass marble, an empty well takes a black or white one's
+        // colour and leaves it glass – only if the marble takes it ("_setcolor" in the NORMAL state)
+        const next =
+          o.state === INK_BLACK && color === 2 ? [0, INK_BLACK_TO_EMPTY]
+          : o.state === INK_EMPTY && color === 1 ? [2, INK_EMPTY_TO_WHITE]
+          : o.state === INK_WHITE && color === 2 ? [1, INK_WHITE_TO_EMPTY]
+          : o.state === INK_EMPTY && color === 0 ? [2, INK_EMPTY_TO_BLACK]
+          : null;
+        if (next && by >= 0 && this.env.setMarbleColor?.(by, next[0])) {
+          this.events.push({ type: 'sound', name: 'drown' });
+          o.state = next[1];
+          o.inkSince = this.now;
         }
         return;
       }
@@ -3116,6 +3137,20 @@ export class ObjectWorld {
     return Math.floor((this.now - start) / 100);
   }
 
+  /** st_inkwell: subimages 1 black, 5 empty, 9 white; the changes 2–4 and 6–8 (models-2d.lua) à 100 ms. */
+  inkwellFrame(o: GameObject): number {
+    const f = o.inkSince === undefined ? 0 : Math.min(2, Math.floor((this.now - o.inkSince) / 100));
+    switch (o.state) {
+      case INK_WHITE: return 8;
+      case INK_EMPTY: return 4;
+      case INK_BLACK_TO_EMPTY: return 1 + f;
+      case INK_EMPTY_TO_WHITE: return 5 + f;
+      case INK_WHITE_TO_EMPTY: return 7 - f;
+      case INK_EMPTY_TO_BLACK: return 3 - f;
+      default: return 0;
+    }
+  }
+
   /** st_dispenser_*: frame 0, breaking 7 × 50 ms. */
   dispenserFrame(o: GameObject): number {
     return o.breaking === undefined ? 0 : Math.min(6, Math.floor((this.now - o.breaking) / 50));
@@ -4251,6 +4286,11 @@ export class ObjectWorld {
         if (item) this.igniteAt(o.col, o.row);
         else this.addExplosion(o.col, o.row, 0);
       }
+      if (o.cls === 'inkwell' && !o.gone && o.inkSince !== undefined && this.now - o.inkSince >= 3 * 100) {
+        // InkwellStone::animcb: black/white → empty, empty → black/white
+        o.state = o.state === INK_EMPTY_TO_WHITE ? INK_WHITE : o.state === INK_EMPTY_TO_BLACK ? INK_BLACK : INK_EMPTY;
+        o.inkSince = undefined;
+      }
       if (o.cls === 'coinslot' && !o.gone) this.coinslotStep(o);
       if (o.cls === 'burnable' && !o.gone) this.burnableStep(o);
       if (o.cls === 'volcano' && !o.gone) this.volcanoStep(o);
@@ -4938,7 +4978,22 @@ export function puzzleKind(kind: string, attrs: Record<string, string>): [string
   return [yellow ? 'st_puzzle_yellow' : 'st_puzzle', a];
 }
 
+/** InkwellStone states (iState). */
+const INK_BLACK = 0;
+const INK_WHITE = 1;
+const INK_EMPTY = 2;
+const INK_BLACK_TO_EMPTY = 3;
+const INK_EMPTY_TO_WHITE = 4;
+const INK_WHITE_TO_EMPTY = 5;
+const INK_EMPTY_TO_BLACK = 6;
+
 function initialState(kind: string, a: Record<string, string>): number {
+  // InkwellStone: $state 0 black, 1 white, 2 empty (the export names every one st_inkwell_black); a change
+  // under way at the start ends as it would (3–6); without $state the kind tells
+  if (/^st_inkwell/.test(kind)) {
+    const s = a.$state !== undefined && a.$state !== '' ? Math.trunc(Number(a.$state)) : kind === 'st_inkwell_black' ? INK_BLACK : kind === 'st_inkwell_white' ? INK_WHITE : INK_EMPTY;
+    return s === INK_EMPTY_TO_WHITE ? INK_WHITE : s === INK_EMPTY_TO_BLACK ? INK_BLACK : s === INK_BLACK || s === INK_WHITE ? s : INK_EMPTY;
+  }
   // YinyangStone: kinds _active / _inactive
   if (/^st_yinyang/.test(kind)) return kind === 'st_yinyang_active' ? 1 : kind === 'st_yinyang_inactive' ? 2 : 0;
   // Explosion: strength 0 nil, 1 hollow, 2 crack, 3 debris
