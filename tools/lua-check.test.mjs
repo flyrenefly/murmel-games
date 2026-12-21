@@ -26,6 +26,12 @@ test('Zeichnen im Rückruf: res.random und res.composer ja, libmap nein', () => 
   assert.deepEqual(problems(`function f()\n    wo:drawMap(lib.map.new(ti), po(1,1), " ", {"#"})\nend`).includes(':drawMap'), true);
 });
 
+test('Bibliotheken: el:path auch nach anderen Attributen (Countdown: el:id zuerst)', async () => {
+  const { levelLibs } = await import('./lua-check.mjs');
+  const xml = '<el:dependency el:id="lib/libmap" el:release="1" el:preload="true" el:path="lib/libmap" />';
+  assert.deepEqual(levelLibs(xml).map((l) => l.name), ['liblua', 'libmap']);
+});
+
 test('Bibliotheken: libmath bringt liblua davor mit, ihre Funktionen und Methoden gelten in Rückrufen', async () => {
   const { levelLibs, libFunctions } = await import('./lua-check.mjs');
   const libs = levelLibs('<el:dependency el:path="lib/libmath" el:id="lib/libmath" el:release="1" el:preload="true"/><el:dependency el:path="lib/natmaze"/>');

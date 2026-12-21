@@ -74,7 +74,8 @@ export function levelLibs(xml, key = '') {
     for (const d of lib.deps ?? []) add(d);
     out.push(lib);
   };
-  for (const m of xml.matchAll(/<el:dependency el:path="([^"]+)"/g)) add(m[1]);
+  // el:path anywhere in the tag (Countdown writes el:id first), as src/enigma-upload/datei.ts does
+  for (const m of xml.matchAll(/<el:dependency\b[^>]*\bel:path="([^"]+)"/g)) add(m[1]);
   return out;
 }
 /**
