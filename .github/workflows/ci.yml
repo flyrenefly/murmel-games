@@ -54,6 +54,12 @@ jobs:
           bash -n deploy/server/release.sh
           docker build --target runtime -t murmel-api:ci server
           bash deploy/server/build-infra.sh
+          ids() {
+            docker image inspect -f '{{.Id}}' murmel-local-{db,turn,caddy}:secured
+          }
+          before=$(ids)
+          bash deploy/server/build-infra.sh
+          test "$before" = "$(ids)"
           SITE_ADDRESS=localhost MURMEL_VERSION=ci POSTGRES_PASSWORD=fixture docker compose -f deploy/server/compose.yml config --quiet
           test "$(docker image inspect -f '{{.Config.User}}' murmel-local-turn:secured)" = nobody:nogroup
           test "$(docker image inspect -f '{{.Config.User}}' murmel-api:ci)" = node
