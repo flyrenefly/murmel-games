@@ -838,10 +838,10 @@ export class ObjectWorld {
    */
   blockAt(col: number, row: number, color = 2, invisible = false, by = -1, shielded = false, actor = ''): number {
     for (const o of this.at(col, row)) {
-      // PortalStone::collision_response: only its actor passes (horse; pearl: the white pearl)
+      // PortalStone::collision_response: only its actor passes (horse; pearl: the white pearl; glass: the glass marble)
       if (o.cls === 'portal' && !o.gone) {
         const f = o.attrs.flavor || /^st_portal_(\w+)$/.exec(o.kind)?.[1] || 'horse';
-        if ((f === 'horse' && actor === 'horse') || (f === 'pearl' && actor === 'pearl_white')) continue;
+        if ((f === 'horse' && actor === 'horse') || (f === 'pearl' && actor === 'pearl_white') || (f === 'glass' && actor === 'marble_glass')) continue;
         return ALL_FACES;
       }
       // VolcanoStone::collision_response: a new one (still a seed) lets actors pass

@@ -2024,3 +2024,18 @@ describe("st_inkwell (InkwellStone)", () => {
     expect(plain.objects.map((x) => x.state)).toEqual([2, 1]);
   });
 });
+
+describe('st_portal_glass (PortalStone GLASS: only ac_marble_glass passes)', () => {
+  it('lets the glass marble through and blocks the others', () => {
+    const w = world([{ x: 3, y: 0, k: 'st_portal_glass', a: {} }]);
+    expect(w.blockAt(3, 0, 2, false, 0, false, 'marble_glass')).toBe(0);
+    expect(w.blockAt(3, 0, 0, false, 0, false, '')).toBe(ALL_FACES);
+    expect(w.blockAt(3, 0, 2, false, -1, false, 'pearl_white')).toBe(ALL_FACES);
+    expect(w.blockAt(3, 0, 2, false, -1, false, 'horse')).toBe(ALL_FACES);
+  });
+  it('st_portal with flavor glass works the same', () => {
+    const w = world([{ x: 3, y: 0, k: 'st_portal', a: { flavor: 'glass' } }]);
+    expect(w.blockAt(3, 0, 2, false, 0, false, 'marble_glass')).toBe(0);
+    expect(w.blockAt(3, 0, 1, false, 0, false, '')).toBe(ALL_FACES);
+  });
+});

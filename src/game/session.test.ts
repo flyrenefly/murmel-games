@@ -336,3 +336,34 @@ describe('st_inkwell in play (InkwellStone::actor_hit → BasicBall "_setcolor")
     expect(well.state).toBe(0);
   });
 });
+
+describe('st_portal_glass in play', () => {
+  const file = (actor: string) => ({
+    id: 'test:glasportal',
+    title: 'Glasportal',
+    author: 'test',
+    license: 'GPL',
+    map: ['#########', '#a.....a#', '#@......#', '#.......#', '#########'],
+    legend: { a: { stone: 'st_oxyd', symbol: 'A' } },
+    ...(actor === 'ac_marble_glass' ? { mainPearl: { k: actor } } : {}),
+    objects: [{ x: 4, y: 2, k: 'st_portal_glass', a: {} }],
+  }) as unknown as LevelFile;
+  const east = (s: GameSession) => { for (let i = 0; i < 2400; i++) s.step({ ...NO_CONTROL, ax: s.physics.marbles[0].vel.x > 1.5 ? 0 : 3, ay: 0 }); };
+
+  it('the glass marble rolls through the portal, the black one stays in front of it', async () => {
+    const glass = await GameSession.create(file('ac_marble_glass'), { seed: 1 });
+    east(glass);
+    expect(glass.physics.marbles[0].pos.x).toBeGreaterThan(5);
+    expect(glass.falls).toBe(0);
+    const black = await GameSession.create(file('ac_marble_black'), { seed: 1 });
+    east(black);
+    expect(black.physics.marbles[0].pos.x).toBeLessThan(4);
+  });
+
+  it('a black marble an inkwell turned glass passes too (the actor id follows the colour)', async () => {
+    const s = await GameSession.create(file('ac_marble_black'), { seed: 1 });
+    s.physics.recolor(0, 2);
+    east(s);
+    expect(s.physics.marbles[0].pos.x).toBeGreaterThan(5);
+  });
+});

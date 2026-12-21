@@ -134,7 +134,7 @@ const OBJECTS = [
   [/^it_pipe(_[nesw]{1,2})?$/, ['it_pipe']],
   [/^it_bag$/, ['it_bag']],
   [/^it_surprise$/, ['it_surprise', 'it_umbrella', 'it_spring', 'it_dynamite', 'it_dynamite_burning', 'it_explosion', 'it_coffee', 'it_hammer']],
-  [/^st_portal(_horse|_pearl)?$/, ['st_portal_horse', 'sh_portal_horse']],
+  [/^st_portal(_horse|_pearl|_glass)?$/, ['st_portal_horse', 'sh_portal_horse']],
   [/^st_scissors$/, ['st_scissors', 'sh_round', 'st_break_plain']],
   [/^st_(document|pebble)$/, ['st_document', 'st_pebble', 'sh_round', 'st_break_plain']],
   [/^st_rubberband$/, ['st_rubberband', 'sh_round']],
