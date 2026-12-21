@@ -268,6 +268,7 @@ export function objectImages(kind: string): string[] {
   if (kind.startsWith('st_inkwell')) return ['st_inkwell', 'sh_round', ...INK_MARBLES];
   if (kind.startsWith('st_dispenser')) return [kind === 'st_dispenser' ? 'st_dispenser_bombblack' : kind, 'sh_round', 'it_bomb', 'it_dynamite', 'it_dynamite_burning', 'it_extralife', 'it_explosion', 'it_crack_abyss', 'it_crack_water', 'it_meditation_hollow'];
   if (kind === 'st_thief') return ['st_bluegray', 'thief_template', 'st_thief_capture', 'sh_round', 'it_bag'];
+  if (kind === 'fl_thief') return ['fl_bluegray', 'thief_template', 'thief_capture_template', 'it_bag'];
   if (kind.startsWith('it_coin')) return ['it_coin_s', 'it_coin_m', 'it_coin_l'];
   if (kind.startsWith('st_coinslot')) return ['st_coinslot', 'st_coinslot_insert', 'sh_solid'];
   if (kind.startsWith('it_bomb')) return ['it_bomb', 'it_explosion', 'it_crack_abyss', 'it_crack_water', 'it_meditation_hollow'];

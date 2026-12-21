@@ -452,8 +452,8 @@ export function makeLuaHost(w: LuaWorld, world: Record<string, string>, force: {
       if (decl.name) decl.name = uniqueName(decl.name);
       if (kind.startsWith('fl_')) {
         if (look === 'nil') return;
-        // the floor's state object (BridgeFloor) goes with the old floor
-        for (const o of objects.objects) if (!o.gone && o.cls === 'bridge' && o.col === x && o.row === y) objects.remove(o);
+        // the floor's state object (BridgeFloor, ThiefFloor: ~ThiefFloor deletes its bag) goes with the old floor
+        for (const o of objects.objects) if (!o.gone && (o.cls === 'bridge' || o.cls === 'flthief') && o.col === x && o.row === y) objects.remove(o);
         attrs.delete(`c:fl:${x}:${y}`);
         delete cell(x, y).force;
         delete cell(x, y).friction;
@@ -465,6 +465,15 @@ export function makeLuaHost(w: LuaWorld, world: Record<string, string>, force: {
           const open = decl.state === undefined || decl.state === '' || Number(decl.state) !== 0;
           cell(x, y).floor = `${flavor === 'gc' ? 'fl_bridge_gc' : 'fl_bridge_bw'}_${open ? 'open' : 'closed'}`;
           objects.create('fl_bridge', x, y, { ...decl, flavor, $state: open ? '1' : '0' });
+          objects.floorChanged(x, y);
+          w.redraw();
+          return;
+        }
+        if (kind === 'fl_thief' && look === 'object') {
+          // ThiefFloor: fl_bluegray plus the object fl_thief for the thief, as the import makes them
+          cell(x, y).floor = 'fl_bluegray';
+          objects.create('fl_thief', x, y, decl);
+          attrs.set(`c:fl:${x}:${y}`, decl);
           objects.floorChanged(x, y);
           w.redraw();
           return;

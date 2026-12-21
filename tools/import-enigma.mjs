@@ -177,6 +177,8 @@ const OBJECTS = [
   [/^st_turnstilearm(_[nesw])?$/, ['st_puzzle_blue', 'sh_solid']],
   [/^st_lightpassenger(_on|_off)?$/, ['st_lightpassenger', 'st_lightpassenger_off', 'st_lightpassenger_break', 'sh_rawglass']],
   [/^st_thief$/, ['st_bluegray', 'thief_template', 'st_thief_capture', 'sh_round', 'it_bag']],
+  // ThiefFloor (made during play: luahost setTile)
+  [/^fl_thief$/, ['fl_bluegray', 'thief_template', 'thief_capture_template', 'it_bag']],
   [/^st_floppy$/, ['st_floppy_on', 'st_floppy_off', 'sh_round']],
   [/^it_coin(_s|_m|_l)?$/, ['it_coin_s', 'it_coin_m', 'it_coin_l']],
   [/^st_coinslot(_instant)?$/, ['st_coinslot', 'st_coinslot_insert', 'sh_solid']],
@@ -463,6 +465,8 @@ function runtimeKind(kind) {
     if (kind === 'fl_inverse') return 'fl_inverse_white';
     // BridgeFloor: the Lua host makes floor and state object
     if (/^fl_bridge(_(gc|bw|bs|be|bn))?$/.test(kind)) return 'object';
+    // ThiefFloor: the Lua host makes fl_bluegray and the thief object
+    if (kind === 'fl_thief') return 'object';
     return DEADLY.has(kind) ? kind : imageFor(kind);
   }
   if (objectImages(kind)) return 'object';

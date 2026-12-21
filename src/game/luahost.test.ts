@@ -275,3 +275,24 @@ end`, {}, { actors, lua: { code: '', kinds: {}, named: [], marble: { name: 'blac
     expect([b2.a1, b2.a2]).toEqual([physics.marbles[0], physics.enemies[2]]);
   });
 });
+
+describe('fl_thief during play (...it is boiling over, Blues Meditation)', () => {
+  it('makes fl_bluegray with the thief object, found by name; another floor removes it (ThiefFloor: the bag goes with it)', async () => {
+    const { lua, level, objects } = await withScript(`function f()
+  wo[po(3, 3)] = {"fl_thief", name = "floorb#"}
+end
+function g()
+  for obj in no["floorb#*"] do wo[obj] = {"fl_ice"} end
+end`, { fl_thief: 'object', fl_ice: 'fl_ice' });
+    lua.callback('f', true, '');
+    expect(lua.lastError).toBe('');
+    const cell = level.cells[3 * level.width + 3];
+    expect(cell.floor).toBe('fl_bluegray');
+    const thief = objects.objects.find((o) => o.kind === 'fl_thief' && !o.gone)!;
+    expect([thief.cls, thief.col, thief.row, thief.name.startsWith('floorb#')]).toEqual(['flthief', 3, 3, true]);
+    lua.callback('g', true, '');
+    expect(lua.lastError).toBe('');
+    expect(cell.floor).toBe('fl_ice');
+    expect(thief.gone).toBe(true);
+  });
+});
