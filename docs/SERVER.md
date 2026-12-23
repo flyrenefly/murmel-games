@@ -389,8 +389,9 @@ Der Stand vom 21.12.2026 ist eine Untergrenze. Ein unbekannter Alpine-Zweig stop
 `backup.sh` ruft nach der nächtlichen Sicherung `backup-offsite.sh` auf. Das Skript verschlüsselt den Dump
 mit einem öffentlichen GPG-Schlüssel, lädt ihn per SFTP hoch, liest ihn zur Kontrolle zurück und löscht am
 Ziel eigene Kopien nach 14 Tagen. **Ohne `/opt/murmel/offsite/ziel.env` ist es ausgeschaltet.** Scheitert
-die Kopie, bleibt die lokale Sicherung erhalten und `murmel-backup.service` endet mit Fehler
-(`systemctl --failed`); eine Mail dazu gibt es noch nicht.
+die Kopie, bleibt die lokale Sicherung erhalten, `murmel-backup.service` endet mit Fehler
+(`systemctl --failed`), und die Adressen in `ADMIN_EMAILS` bekommen eine Mail mit den letzten Meldungen
+(Compose-Dienst `sicherung-mail`). Ist der ganze Server oder Docker ausgefallen, kommt keine Mail.
 
 **Ziel:** ein eigener SFTP-Zugang in der EU, der nur einen eigenen Ordner sieht. Der Ordner darf nicht unter
 einer Webadresse liegen und nicht der Spielordner sein: `tools/deploy-sftp.mjs` löscht dort fremde Dateien.
