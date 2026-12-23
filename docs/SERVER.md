@@ -383,3 +383,31 @@ die Bestenlisten ohnehin entsteht.
 Vor dem Umschalten baut release.sh die API und über build-infra.sh die lokalen Images für Caddy, TURN und PostgreSQL. Die Compose-Datei erwartet diese drei lokalen Tags, auch bei einer Neuinstallation. Bei manueller Bereitstellung zuerst im Repository bash deploy/server/build-infra.sh ausführen. Die Ausgangsimages müssen aus vertrauenswürdigen Quellen stammen. Für ein bewusstes Versionsupdate zuerst die gewünschten Herstellerimages laden, prüfen und die Paketgrenzen in server/Dockerfile und deploy/server/infra.Dockerfile synchron anheben. Änderungen am Prüfblock entwerten dessen Build-Cache.
 
 Der Stand vom 21.12.2026 ist eine Untergrenze. Ein unbekannter Alpine-Zweig stoppt den Build. Bei einem Rückgriff auf alte API-Releases deren Paketstand vorab prüfen. Nach dem Wechsel Datenbank, API, HTTPS und TURN prüfen.
+
+## Sicherung außer Haus
+
+`backup.sh` ruft nach der nächtlichen Sicherung `backup-offsite.sh` auf. Das Skript verschlüsselt den Dump
+mit einem öffentlichen GPG-Schlüssel, lädt ihn per SFTP hoch, liest ihn zur Kontrolle zurück und löscht am
+Ziel eigene Kopien nach 14 Tagen. **Ohne `/opt/murmel/offsite/ziel.env` ist es ausgeschaltet.** Scheitert
+die Kopie, bleibt die lokale Sicherung erhalten und `murmel-backup.service` endet mit Fehler
+(`systemctl --failed`); eine Mail dazu gibt es noch nicht.
+
+**Ziel:** ein eigener SFTP-Zugang in der EU, der nur einen eigenen Ordner sieht. Der Ordner darf nicht unter
+einer Webadresse liegen und nicht der Spielordner sein: `tools/deploy-sftp.mjs` löscht dort fremde Dateien.
+
+**Einrichten**
+1. Schlüsselpaar auf dem Rechner des Betreibers erzeugen, nicht auf dem Server:
+   `gpg --quick-generate-key "Murmel Sicherung" default default never`. Den privaten Schlüssel
+   (`gpg --export-secret-keys --armor`) samt Kennwort an einem zweiten sicheren Ort ablegen. **Ohne ihn sind
+   die Kopien wertlos.** Auf den Server kommt nur `gpg --export --armor "Murmel Sicherung"`.
+2. In `/opt/murmel/offsite/` (Benutzer `murmel`, Rechte 700): `empfaenger.asc`, `known_hosts` (Fingerabdruck
+   mit der Angabe des Anbieters vergleichen) und `id_ed25519` oder ein Passwort über
+   `backup-offsite.sh --passwort` (Eingabe unsichtbar).
+3. Datenschutzerklärung anpassen (Freigabe durch den Betreiber).
+4. Zuletzt `ziel.env` mit `OFFSITE_HOST`, `OFFSITE_USER`, `OFFSITE_DIR` und bei Bedarf `OFFSITE_PORT`.
+   Dann `sudo systemctl start murmel-backup.service` und eine Rücksicherung proben.
+
+**Rücksicherung:** Kopie per SFTP holen, dann in eine **leere** Datenbank einspielen:
+`gpg --decrypt murmel-….sql.gz.gpg | gunzip | psql -v ON_ERROR_STOP=1 …`. Die CI prüft diesen Weg mit
+Testdaten (`deploy/server/backup-offsite.test.sh`). `.env` ist nicht enthalten; Zugänge müssen nach einem
+Totalverlust neu gesetzt werden (neue VAPID-Schlüssel machen bestehende Push-Abos ungültig).

@@ -10,3 +10,5 @@ gzip -t "$f.tmp" && [ "$(zcat "$f.tmp" | head -c 100 | wc -c)" -gt 0 ]
 mv "$f.tmp" "$f"
 find "$DIR" -maxdepth 1 -name 'murmel-*.sql.gz' -mtime +14 -delete
 echo "Sicherung: $f ($(du -h "$f" | cut -f1))"
+# verschlüsselte Kopie außer Haus; ausgeschaltet, solange /opt/murmel/offsite/ziel.env fehlt
+if [ -x /opt/murmel/backup-offsite.sh ]; then /opt/murmel/backup-offsite.sh "$f"; fi
