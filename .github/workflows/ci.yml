@@ -63,6 +63,9 @@ jobs:
           SITE_ADDRESS=localhost MURMEL_VERSION=ci POSTGRES_PASSWORD=fixture docker compose -f deploy/server/compose.yml config --quiet
           test "$(docker image inspect -f '{{.Config.User}}' murmel-local-turn:secured)" = nobody:nogroup
           test "$(docker image inspect -f '{{.Config.User}}' murmel-api:ci)" = node
+      # Datenbanksicherung: Mail an die Admins nur bei Fehlern
+      - run: bash deploy/server/backup.test.sh
+      - run: docker run --rm -i murmel-api:ci node src/sicherung-mail.ts < /dev/null 2>&1 | grep 'nicht eingerichtet'
       # Sicherung außer Haus (docs/SERVER.md): hochladen, zurückspielen, Fehler erkennen
       - run: bash deploy/server/backup-offsite.test.sh
       - uses: actions/upload-artifact@v7

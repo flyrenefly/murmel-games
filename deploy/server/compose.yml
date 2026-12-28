@@ -108,6 +108,22 @@ services:
       db:
         condition: service_healthy
 
+  # Mail an die Admins bei gescheiterter Datenbanksicherung: startet nie mit `up`, nur aus backup.sh.
+  # Bewusst ohne Datenbank und ohne weitere Geheimnisse.
+  sicherung-mail:
+    logging: *logging
+    image: murmel-api:${MURMEL_VERSION}
+    profiles: ["nacht"]
+    command: ["node", "src/sicherung-mail.ts"]
+    environment:
+      ADMIN_EMAILS: ${ADMIN_EMAILS:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+    mem_limit: 256m
+
   # TURN-Server für „Zu zweit spielen“ (docs/SPEC-mehrspieler.md): nur Relay, Zugang je Raum über
   # das gemeinsame Geheimnis TURN_SECRET aus /opt/murmel/.env (die API rechnet die Zugangsdaten).
   # Host-Netz: Relay-Ports ohne Docker-NAT, und ufw gilt (3478/udp+tcp, 49160–49200/udp, „turn“).
